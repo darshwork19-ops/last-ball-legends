@@ -1,36 +1,46 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Last Ball Legends
 
-## Getting Started
+Broadcast-style cricket in the browser. Time it. Read it. Win it off the last ball.
 
-First, run the development server:
+Live: https://last-ball-legends.vercel.app
+
+Made by **Darsh Shah** and **Vion Dsouza**.
+
+## Play
+
+- **Batting:** watch the ring close around the batter and play as it turns gold. Pick a shot (keys 1-8 or the buttons) or press **HIT** / Space for the best shot for that ball. Toggle running between Safe and Aggressive with **R**.
+  Shots: Defend, Straight Drive, Cover Drive, Flick, Pull, Hook, Sweep, Loft.
+- **Bowling:** choose the bowler each over, pick the delivery (stock, yorker, bouncer, slower ball, swing, off-break, leg-break, googly, arm ball), set the field, drag on the field to aim line and length, then press **BOWL** and stop the needle in the gold to release.
+- **Pause:** Esc or the pause button: resume, restart, simulate the innings, volume, voice, quit. The game pauses itself when you switch tabs.
+- Full screen starts with each match; on phones add the site to your home screen for a full-screen landscape app.
+
+## Modes
+
+Quick Match (Super Over to 10 overs) · Legends Cup tournament · 12 Challenges · Daily Challenge · Practice Nets (batting or bowling, with a timing readout) · 2 Players pass-and-play · 1-minute tutorial.
+
+Six difficulties: Rookie, Amateur, Semi-Pro, Pro, Legend, Ultimate. Each one speeds the ball up and narrows the timing window. They also take away guides (the landing marker goes after Semi-Pro, the ring after Legend), and make bowlers, fielders and AI batters smarter.
+
+Progress (XP, levels, coins, 22 badges, daily missions, career stats, hall of fame, unlockable grounds, kits and bats) is saved in the browser.
+
+## How it works
+
+- `src/lib/game/`: the engine.
+  - Delivery physics: swing, seam, spin and bounce.
+  - Batting contact, fielding simulation (catches, dives, throws, run-outs), ball resolution (bowled, caught, LBW, stumped, run out, extras).
+  - The match state, the AI bowler and batter, instant simulation, sound (Web Audio and speech) and progression.
+- `src/components/render/`: the canvas stadium renderer, with a broadcast camera and an aerial replay camera.
+- `src/components/match/`: the full-screen match and its HUD. `src/components/screens/`: the menus.
+- `src/app/api/bowl`: optional Claude AI captain that picks deliveries and fields from the batter's weaknesses and a small playbook. It falls back to the built-in captain when `ANTHROPIC_API_KEY` isn't set or Claude is slow. `src/app/api/coach` gives post-match tips the same way.
+
+## Limits
+
+Online multiplayer and global leaderboards need a server database and accounts, so this version has local pass-and-play and a per-device Hall of Fame instead.
+
+## Develop
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Optional: set `ANTHROPIC_API_KEY` (server-side only, e.g. in Vercel project settings) to turn on the Claude captain.

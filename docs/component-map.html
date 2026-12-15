@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Component Map: Last Ball Legends AI captain</title>
+<style>
+  @page { size: 1680px 1230px; margin: 0; }
+  html, body { margin: 0; background: #fff; }
+  body { font-family: "Inter", "Helvetica Neue", Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  svg { display: block; }
+  text { font-family: inherit; }
+</style>
+</head>
+<body>
+<svg id="map" width="1680" height="1230" viewBox="0 0 1680 1230" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6a2fd6"/></marker>
+    <marker id="arG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8a8f9c"/></marker>
+    <marker id="arA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#d08a12"/></marker>
+  </defs>
+
+  <!-- Title -->
+  <text x="40" y="58" font-size="34" font-weight="800" fill="#16122b">Component Map</text>
+  <line x1="318" y1="30" x2="318" y2="66" stroke="#c9c4d8" stroke-width="2"/>
+  <rect x="336" y="34" width="96" height="30" rx="6" fill="#efe9fd"/>
+  <text x="384" y="55" font-size="15" font-weight="700" fill="#6a2fd6" text-anchor="middle">System:</text>
+  <text x="444" y="56" font-size="19" fill="#2b2640">Last Ball Legends · AI captain chooses every delivery and field</text>
+
+  <text x="1632" y="44" font-size="13" font-weight="700" fill="#6a2fd6" text-anchor="end" letter-spacing="1">SUBMITTED BY</text>
+  <text x="1632" y="66" font-size="17" font-weight="700" fill="#16122b" text-anchor="end">Darsh Shah, Vion Dsouza</text>
+
+  <!-- Grid -->
+  <g id="grid"></g>
+  <g id="boxes"></g>
+  <g id="arrows"></g>
+
+  <!-- Legend / footer -->
+  <g font-size="13.5" fill="#4a4560">
+    <line x1="40" y1="1150" x2="80" y2="1150" stroke="#6a2fd6" stroke-width="2.2" marker-end="url(#ar)"/>
+    <text x="90" y="1155">Live flow for each ball</text>
+    <line x1="270" y1="1150" x2="310" y2="1150" stroke="#8a8f9c" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arG)"/>
+    <text x="320" y="1155">Fallback path</text>
+    <line x1="450" y1="1150" x2="490" y2="1150" stroke="#d08a12" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arA)"/>
+    <text x="500" y="1155">Offline review between releases</text>
+    <text x="40" y="1190">Coach mode gate: when you bowl, nothing is bowled until you approve the plan. When the AI bowls at you, its plan stays hidden and the code checks are its gate.</text>
+    <text x="40" y="1212">Live today: no API key is set, so the rule captain writes every plan. Adding the key turns Claude on with no code change.</text>
+  </g>
+</svg>
+
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs, parent, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text !== undefined) e.textContent = text; parent.appendChild(e); return e; };
+const grid = document.getElementById("grid"), boxes = document.getElementById("boxes"), arrows = document.getElementById("arrows");
+
+const L = 40, ACT = 230, CW = 228, TOP = 96, HEAD = 62;
+const cx = (c) => L + ACT + c * CW + CW / 2;
+const STAGES = ["Trigger", "Input", "Context", "Processing", "AI", "Output"];
+const ROWS = [
+  { name: "Player", role: "Bats, or bowls in Coach mode", h: 104 },
+  { name: "Match screen", role: "Game client in the browser", h: 104 },
+  { name: "/api/bowl", role: "Backend orchestrator (Vercel)", h: 176 },
+  { name: "Context", role: "Data sources", h: 132 },
+  { name: "Claude", role: "AI model (claude-opus-5-5)", h: 104 },
+  { name: "Rule captain", role: "Fallback logic in code", h: 104 },
+  { name: "You, as captain", role: "Human gate (Coach mode)", h: 116 },
+  { name: "Dev team", role: "Offline review", h: 116 },
+];
+let y = TOP + HEAD; ROWS.forEach((r) => { r.y0 = y; r.c = y + r.h / 2; y += r.h; });
+const BOTTOM = y, RIGHT = L + ACT + 6 * CW;
+
+// header
+el("rect", { x: L, y: TOP, width: RIGHT - L, height: BOTTOM - TOP, rx: 10, fill: "#fff", stroke: "#dcd5ee", "stroke-width": 1.5 }, grid);
+el("rect", { x: L, y: TOP, width: ACT, height: HEAD, fill: "#ece5fb" }, grid);
+el("text", { x: L + ACT / 2, y: TOP + 28, "font-size": 16, "font-weight": 800, fill: "#16122b", "text-anchor": "middle" }, grid, "Actor");
+el("text", { x: L + ACT / 2, y: TOP + 47, "font-size": 14, fill: "#4a4560", "text-anchor": "middle" }, grid, "(Role)");
+el("rect", { x: L + ACT, y: TOP, width: 6 * CW, height: HEAD, fill: "#5b2bd0" }, grid);
+STAGES.forEach((s, i) => {
+  el("text", { x: cx(i), y: TOP + 38, "font-size": 17, "font-weight": 800, fill: "#fff", "text-anchor": "middle" }, grid, `${i + 1}  ${s}`);
+  if (i) el("line", { x1: L + ACT + i * CW, y1: TOP, x2: L + ACT + i * CW, y2: BOTTOM, stroke: i ? "#e6e1f3" : "none", "stroke-width": 1.2 }, grid);
+});
+el("line", { x1: L + ACT, y1: TOP, x2: L + ACT, y2: BOTTOM, stroke: "#dcd5ee", "stroke-width": 1.5 }, grid);
+ROWS.forEach((r, i) => {
+  el("rect", { x: L, y: r.y0, width: ACT, height: r.h, fill: i % 2 ? "#f6f3fd" : "#faf8fe" }, grid);
+  el("line", { x1: L, y1: r.y0, x2: RIGHT, y2: r.y0, stroke: "#e6e1f3", "stroke-width": 1.2 }, grid);
+  el("circle", { cx: L + 30, cy: r.c, r: 15, fill: i >= 6 ? "#fff1d6" : i === 4 ? "#e4d8fb" : "#ece5fb", stroke: i >= 6 ? "#d08a12" : "#6a2fd6", "stroke-width": 1.5 }, grid);
+  el("text", { x: L + 30, y: r.c + 5, "font-size": 13, "font-weight": 800, fill: i >= 6 ? "#a86a00" : "#6a2fd6", "text-anchor": "middle" }, grid, ["P", "UI", "API", "DB", "AI", "R", "H", "D"][i]);
+  el("text", { x: L + 56, y: r.c - 3, "font-size": 16, "font-weight": 800, fill: "#16122b" }, grid, r.name);
+  el("text", { x: L + 56, y: r.c + 16, "font-size": 12.5, fill: "#5d5875" }, grid, r.role);
+});
+
+// boxes: [id, col, rowIndex, yOffset, lines, style]
+const STY = {
+  step: { fill: "#f1ebfe", stroke: "#c3b0f3" },
+  ai: { fill: "#e2d4fd", stroke: "#7a45e0" },
+  check: { fill: "#e9f1fe", stroke: "#7aa3e8" },
+  out: { fill: "#e1f6e8", stroke: "#3fae67" },
+  fb: { fill: "#f1f2f5", stroke: "#9aa0ad", dash: "5 4" },
+  human: { fill: "#fff4dc", stroke: "#d08a12", dash: "5 4" },
+  gate: { fill: "#fff1d6", stroke: "#d08a12" },
+  data: { fill: "#f7f4ff", stroke: "#c3b0f3" },
+};
+const W = 196;
+const B = {};
+function box(id, col, row, dy, lines, s, h) {
+  const st = STY[s]; const r = ROWS[row]; const c = { x: cx(col), y: r.c + dy };
+  h = h || (lines.length === 1 ? 40 : 18 + lines.length * 19);
+  const a = { x: c.x - W / 2, y: c.y - h / 2, width: W, height: h, rx: 8, fill: st.fill, stroke: st.stroke, "stroke-width": s === "ai" || s === "gate" ? 2.2 : 1.4 };
+  if (st.dash) a["stroke-dasharray"] = st.dash;
+  el("rect", a, boxes);
+  lines.forEach((t, i) => {
+    const bullet = t.startsWith("• ");
+    el("text", { x: bullet ? c.x - W / 2 + 14 : c.x, y: c.y - (lines.length - 1) * 9.5 + i * 19 + 5, "font-size": i === 0 && !bullet ? 14 : 12.5, "font-weight": i === 0 && !bullet ? 700 : 400, fill: i === 0 && !bullet ? "#16122b" : "#4a4560", "text-anchor": bullet ? "start" : "middle" }, boxes, t);
+  });
+  B[id] = { x: c.x, y: c.y, l: c.x - W / 2, r: c.x + W / 2, t: c.y - h / 2, b: c.y + h / 2 };
+}
+box("start", 0, 0, 0, ["New ball starts", "player is on strike"], "step");
+box("send", 1, 1, 0, ["Send match state", "POST /api/bowl"], "step");
+box("analyse", 2, 2, -38, ["Analyse the batter", "and retrieve tips"], "step");
+box("data", 2, 3, 0, ["• Last 6 balls faced", "• Weak lengths, timing", "• 3 of 18 playbook tips", "• Pitch, score, difficulty"], "data", 98);
+box("prompt", 3, 2, -38, ["Validate and build", "the prompt"], "step");
+box("claude", 4, 4, 0, ["Claude picks the ball", "delivery, line, length, field"], "ai");
+box("check", 3, 2, 42, ["Check the reply", "schema · allowed ball · pace 1-10"], "check");
+box("rules", 4, 5, 0, ["Rule captain plans it", "no key, Rookie, error or > 2 s"], "fb");
+box("bowl", 5, 1, 0, ["Bowl it on screen", "field set + commentary"], "out");
+box("play", 5, 0, 0, ["Ball is bowled", "the batter plays it"], "out");
+box("gate", 5, 6, 0, ["Approve, edit or skip", "AI plan shown first,", "nothing bowled until OK"], "gate");
+box("review", 5, 7, 0, ["Play-test review", "team checks AI choices,", "tunes tips and briefs"], "human");
+
+// arrows
+function arrow(d, kind, label, lx, ly, anchor) {
+  const k = kind || "main";
+  const attrs = { d, fill: "none", stroke: k === "main" ? "#6a2fd6" : k === "fb" ? "#8a8f9c" : "#d08a12", "stroke-width": k === "main" ? 2.2 : 2, "marker-end": `url(#${k === "main" ? "ar" : k === "fb" ? "arG" : "arA"})`, "stroke-linejoin": "round" };
+  if (k !== "main") attrs["stroke-dasharray"] = "6 5";
+  el("path", attrs, arrows);
+  if (label) {
+    const t = el("text", { x: lx, y: ly, "font-size": 12, "font-weight": 600, fill: k === "main" ? "#5b2bd0" : k === "fb" ? "#6b7080" : "#a86a00", "text-anchor": anchor || "start" }, arrows, label);
+    const bb = t.getBBox();
+    const bg = el("rect", { x: bb.x - 4, y: bb.y - 1, width: bb.width + 8, height: bb.height + 2, rx: 4, fill: "#fff", opacity: 0.92 }, arrows);
+    arrows.insertBefore(bg, t);
+  }
+}
+const s = B;
+arrow(`M${s.start.x} ${s.start.b} V${s.send.y} H${s.send.l}`);
+arrow(`M${s.send.r} ${s.send.y} H${s.analyse.x} V${s.analyse.t}`);
+arrow(`M${s.data.x} ${s.data.t} V${s.analyse.b}`, "main", "feeds in", s.data.x + 8, (s.data.t + s.analyse.b) / 2 + 4);
+arrow(`M${s.analyse.r} ${s.analyse.y} H${s.prompt.l}`);
+arrow(`M${s.prompt.r} ${s.prompt.y} H${s.claude.x} V${s.claude.t}`, "main", "prompt (2 s limit)", s.claude.x + 8, ROWS[3].c + 4);
+// reply goes back to the check (processing kept apart from AI)
+arrow(`M${s.claude.l} ${s.claude.y} H${s.check.x + 50} V${s.check.b}`, "main", "JSON reply", s.check.x + 58, ROWS[4].c - 8);
+// approved plan to output, with a hop over the prompt line
+const hx = s.claude.x;
+arrow(`M${s.check.r} ${s.check.y} H${hx - 7} a7 7 0 0 1 14 0 H${s.gate.x - 50} V${s.gate.t}`, "main", "checked plan", s.gate.x - 58, s.check.y - 10, "end");
+// fallback
+arrow(`M${s.check.x - 50} ${s.check.b} V${s.rules.y} H${s.rules.l}`, "fb", "fails or no key", s.check.x - 44, ROWS[5].c - 12);
+arrow(`M${s.rules.r} ${s.rules.y} H${s.gate.x - 112} V${s.gate.y} H${s.gate.l}`, "fb", "rule plan", s.gate.x - 106, ROWS[5].c + 50);
+arrow(`M${s.gate.x + 50} ${s.gate.t} V${s.bowl.b}`, "main", "approved", s.gate.x + 42, ROWS[3].c + 4, "end");
+// output to player
+arrow(`M${s.bowl.x} ${s.bowl.t} V${s.play.b}`);
+// next ball loop
+arrow(`M${s.play.l} ${s.play.y} H${s.start.r}`, "fb", "next ball, with this result added to the history", (s.play.l + s.start.r) / 2, s.play.y - 10, "middle");
+// human review gate (offline)
+arrow(`M${s.review.l} ${s.review.y} H${s.data.x} V${s.data.b}`, "human", "updates the playbook and difficulty briefs", (s.review.l + s.data.x) / 2 + 40, s.review.y - 10, "middle");
+</script>
+</body>
+</html>

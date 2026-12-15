@@ -1,0 +1,658 @@
+/* Broadcast graphics: deep navy glass, crisp white type, team colour + one gold accent, angled edges like TV. */
+
+/* ---------- scorebar ---------- */
+.scorebar {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  left: max(10px, env(safe-area-inset-left));
+  max-width: calc(100vw - 170px);
+  pointer-events: none;
+  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.45));
+  animation: barIn 0.5s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+.barMain {
+  display: flex;
+  align-items: stretch;
+  height: 46px;
+  background: linear-gradient(180deg, #17233f 0%, #0c1428 100%);
+  border-radius: 6px 0 0 0;
+  overflow: hidden;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+  padding-right: 18px;
+}
+.barTeam {
+  display: grid;
+  place-items: center;
+  min-width: 54px;
+  padding: 0 10px;
+  font-family: var(--font-display), sans-serif;
+  font-size: 15px;
+  letter-spacing: 0.02em;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.25);
+}
+.barScore {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 12px 0 8px;
+  align-self: center;
+  white-space: nowrap;
+}
+.runs {
+  font-family: var(--font-display), sans-serif;
+  font-size: 26px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.runs i {
+  font-style: normal;
+  opacity: 0.55;
+  margin: 0 1px;
+}
+.ov {
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #cfe0ff;
+}
+.ov small {
+  font-weight: 600;
+  opacity: 0.6;
+}
+.barBatters {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 12px;
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+  min-width: 0;
+}
+.batter {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.batter i {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  align-self: center;
+}
+.onStrike {
+  background: #f5c542;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.batter b {
+  font-variant-numeric: tabular-nums;
+  margin-left: auto;
+  padding-left: 8px;
+}
+.batter small {
+  font-size: 11px;
+  opacity: 0.55;
+  font-variant-numeric: tabular-nums;
+  min-width: 14px;
+}
+.batterOff {
+  opacity: 0.62;
+}
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 120px;
+}
+.barBowler {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 12px;
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.barBowler .name {
+  opacity: 0.75;
+}
+.fig {
+  font-weight: 800;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.fig small {
+  font-weight: 600;
+  opacity: 0.6;
+}
+.barOver {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 12px;
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+}
+.barOver i {
+  font-style: normal;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 900;
+  flex: none;
+}
+.pip {
+  background: #f2f5fb;
+  color: #0c1428;
+}
+.pipDot {
+  background: rgba(255, 255, 255, 0.24);
+}
+.pipDot::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #fff;
+}
+.pip4 {
+  background: #1f7ae0;
+  color: #fff;
+}
+.pip6 {
+  background: #8b3fe0;
+  color: #fff;
+}
+.pipW {
+  background: #e23b3b;
+  color: #fff;
+}
+.pipX {
+  background: #f5c542;
+  color: #0c1428;
+  font-size: 8px !important;
+}
+.pipEmpty {
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+}
+.barSub {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  margin-left: 54px;
+  height: 22px;
+  padding: 0 18px 0 10px;
+  background: linear-gradient(90deg, #f5c542, #ffd970);
+  color: #0c1428;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  font-variant-numeric: tabular-nums;
+  max-width: calc(100% - 54px);
+  overflow: hidden;
+}
+.subKey b {
+  font-weight: 900;
+}
+.subDim {
+  opacity: 0.6;
+}
+.freeHit {
+  background: #e23b3b;
+  color: #fff;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-weight: 900;
+  animation: pulse 0.7s infinite alternate;
+}
+
+/* ---------- side panels (speed, pitch map, tracking) ---------- */
+.speed,
+.pitchMap,
+.tracking {
+  position: absolute;
+  right: max(10px, env(safe-area-inset-right));
+  background: linear-gradient(180deg, rgba(23, 35, 63, 0.94), rgba(12, 20, 40, 0.94));
+  border: 1px solid rgba(245, 197, 66, 0.35);
+  border-radius: 6px;
+  pointer-events: none;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.4);
+  animation: slideIn 0.35s cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+.speed {
+  top: max(62px, calc(env(safe-area-inset-top) + 52px));
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 8px;
+  align-items: baseline;
+  padding: 6px 12px 7px;
+}
+.speedLabel {
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #f5c542;
+}
+.speedVal {
+  font-family: var(--font-display), sans-serif;
+  font-size: 22px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  justify-self: end;
+}
+.speedVal small {
+  font-family: var(--font-body), sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  opacity: 0.65;
+  margin-left: 3px;
+}
+.speedType {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  opacity: 0.75;
+  margin-top: 2px;
+}
+.panelTitle {
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #f5c542;
+}
+.pitchMap {
+  top: max(132px, calc(env(safe-area-inset-top) + 122px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 10px 8px;
+}
+.pitchMap svg {
+  border-radius: 4px;
+  background: #3b8a45;
+}
+.pitchFoot {
+  font-size: 11px;
+  opacity: 0.85;
+}
+.tracking {
+  top: max(132px, calc(env(safe-area-inset-top) + 122px));
+  padding: 8px 12px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 268px;
+}
+.trackBody {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.trackBody svg {
+  background: radial-gradient(circle at 50% 20%, #24406e, #0b1730);
+  border-radius: 4px;
+  flex: none;
+}
+.trackRows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+}
+.trackRow {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.trackRow span {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  opacity: 0.7;
+}
+.trackRow b {
+  font-size: 11px;
+  font-weight: 900;
+  padding: 2px 6px;
+  border-radius: 3px;
+  color: #fff;
+}
+.trackVerdict {
+  font-family: var(--font-display), sans-serif;
+  font-size: 18px;
+  text-align: center;
+}
+
+/* ---------- timing meter ---------- */
+.timing {
+  position: absolute;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  width: min(230px, 60vw);
+  transform: translateX(-50%);
+  pointer-events: none;
+  background: rgba(8, 13, 26, 0.82);
+  border-radius: 10px;
+  padding: 7px 12px 6px;
+  animation: timingIn 1.6s ease forwards;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+}
+.timingHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 6px;
+}
+.timingHead b {
+  font-family: var(--font-display), sans-serif;
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+.timingHead small {
+  font-size: 11px;
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+.timingTrack {
+  position: relative;
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #e23b3b, #f1a33a 30%, #f1a33a 70%, #e23b3b);
+}
+.timingTrack i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.zoneGood {
+  background: #2fc56f;
+}
+.zonePerfect {
+  background: #f5c542;
+  box-shadow: 0 0 8px rgba(245, 197, 66, 0.8);
+}
+.timingMark {
+  width: 4px !important;
+  top: -5px !important;
+  bottom: -5px !important;
+  margin-left: -2px;
+  background: #fff;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1.5px #0c1428;
+  animation: markIn 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.timingEnds {
+  display: flex;
+  justify-content: space-between;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  opacity: 0.5;
+  margin-top: 4px;
+}
+.t_perfect .timingHead b {
+  color: #f5c542;
+}
+.t_good .timingHead b {
+  color: #5cf08f;
+}
+.t_early .timingHead b,
+.t_late .timingHead b {
+  color: #ffb35c;
+}
+.t_miss .timingHead b {
+  color: #ff6b6b;
+}
+
+/* ---------- shot icon ---------- */
+.shotIcon {
+  flex: none;
+  color: #fff;
+}
+
+/* ---------- lower-third event card ---------- */
+.card {
+  position: absolute;
+  left: 50%;
+  top: 27%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: stretch;
+  pointer-events: none;
+  filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.5));
+  animation: cardIn 3s cubic-bezier(0.2, 0.9, 0.2, 1) forwards;
+  max-width: calc(100vw - 24px);
+}
+.cardTag {
+  display: grid;
+  place-items: center;
+  padding: 0 18px 0 16px;
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(20px, 3.2vw, 30px);
+  letter-spacing: 0.03em;
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  min-height: 52px;
+  white-space: nowrap;
+}
+.cardBody {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 18px 6px 16px;
+  margin-left: -6px;
+  background: linear-gradient(180deg, #17233f, #0c1428);
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  min-width: 0;
+}
+.cardBody b {
+  font-size: 17px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cardBody span {
+  font-size: 13px;
+  opacity: 0.8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cardStat {
+  display: grid;
+  place-items: center;
+  padding: 0 16px 0 14px;
+  margin-left: -6px;
+  background: #f2f5fb;
+  color: #0c1428;
+  font-family: var(--font-display), sans-serif;
+  font-size: 18px;
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  white-space: nowrap;
+}
+
+/* ---------- responsive ---------- */
+@media (max-width: 860px), (orientation: portrait) {
+  .barBowler {
+    display: none;
+  }
+}
+@media (orientation: portrait) {
+  .scorebar {
+    right: 62px;
+    max-width: none;
+  }
+  .barMain {
+    height: auto;
+    flex-wrap: wrap;
+    clip-path: none;
+    border-radius: 6px 6px 0 0;
+    padding-right: 8px;
+  }
+  .barBatters {
+    border-left: none;
+    padding: 4px 8px 6px;
+    flex: 1 1 100%;
+    order: 5;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  .barTeam {
+    min-height: 40px;
+  }
+  .barOver {
+    border-left: none;
+    padding: 0;
+    margin-left: auto;
+  }
+  .barOver i {
+    width: 18px;
+    height: 18px;
+  }
+  .barSub {
+    margin-left: 0;
+    max-width: 100%;
+    display: flex;
+    clip-path: none;
+    border-radius: 0 0 6px 6px;
+    gap: 10px;
+  }
+  .speed {
+    top: auto;
+    bottom: 312px;
+  }
+  .pitchMap,
+  .tracking {
+    top: max(150px, calc(env(safe-area-inset-top) + 140px));
+  }
+  .pitchMap svg {
+    width: 70px;
+    height: 128px;
+  }
+  .tracking {
+    transform-origin: top right;
+    scale: 0.82;
+  }
+  .card {
+    top: 30%;
+  }
+  .timing {
+    bottom: auto;
+    top: 56%;
+  }
+}
+@media (max-height: 460px) and (orientation: landscape) {
+  .barMain {
+    height: 38px;
+  }
+  .runs {
+    font-size: 21px;
+  }
+  .batter {
+    font-size: 11px;
+  }
+  .barOver i {
+    width: 18px;
+    height: 18px;
+  }
+  .barSub {
+    height: 18px;
+    font-size: 11px;
+  }
+  .speed {
+    top: 54px;
+    padding: 4px 10px 5px;
+  }
+  .speedVal {
+    font-size: 18px;
+  }
+  .pitchMap,
+  .tracking {
+    top: 108px;
+    transform-origin: top right;
+    scale: 0.82;
+  }
+}
+
+@keyframes barIn {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+@keyframes timingIn {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+  10% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  78% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes markIn {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes cardIn {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0) translateX(-40px);
+  }
+  9% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  86% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, 0) translateX(30px);
+  }
+}
+@keyframes pulse {
+  to {
+    opacity: 0.6;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scorebar,
+  .speed,
+  .pitchMap,
+  .tracking,
+  .timingMark {
+    animation: none;
+  }
+  .card,
+  .timing {
+    animation-name: fadeOnly;
+  }
+}
+@keyframes fadeOnly {
+  0%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

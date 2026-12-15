@@ -1,0 +1,20 @@
+[
+  { "id": "t01", "tags": ["pull", "hook", "short", "bouncer"], "tip": "A batter mistiming the pull or hook is vulnerable to a bouncer at the body; set a leg-side trap with fine leg and deep square back." },
+  { "id": "t02", "tags": ["cover", "off", "outswing", "edge"], "tip": "Against a loose cover drive, bowl the outswinger on a good length outside off with slips in to find the edge." },
+  { "id": "t03", "tags": ["straight", "yorker", "full", "late"], "tip": "If the batter is late on the straight drive, aim the yorker at the base of middle stump: bowled or LBW." },
+  { "id": "t04", "tags": ["sweep", "offbreak", "legbreak", "leg"], "tip": "A batter who sweeps a lot can be beaten by the ball turning away on a good length outside off; keep a short fine leg." },
+  { "id": "t05", "tags": ["lofted", "slower", "early"], "tip": "Batters who swing hard get through the shot early against the slower ball; take pace off and pitch it full with long-on and long-off back." },
+  { "id": "t06", "tags": ["early", "slower", "googly", "arm"], "tip": "When the batter is early on his shots, reduce speed: slower balls, googlies and flight make him check his swing." },
+  { "id": "t07", "tags": ["late", "yorker", "bouncer", "pace"], "tip": "When the batter is late, raise the effort: a quick yorker or bouncer will hurry him." },
+  { "id": "t08", "tags": ["defend", "dot"], "tip": "A batter blocking a lot is building pressure on himself; keep it tight on off stump with an attacking field and make him take a risk." },
+  { "id": "t09", "tags": ["six", "four", "full"], "tip": "After a boundary off a full ball, go short or change pace; never bowl the same ball twice in a row." },
+  { "id": "t10", "tags": ["flick", "leg", "inswing"], "tip": "A batter flicking everything off the pads can be cramped by the inswinger on off stump that straightens; LBW is in play." },
+  { "id": "t11", "tags": ["cover", "wide", "yorker"], "tip": "If he keeps driving through cover, the wide yorker outside off is hard to reach and hard to hit for four." },
+  { "id": "t12", "tags": ["lofted", "short", "bouncer"], "tip": "Lofting off a bouncer gives top edges; put a fielder at deep square and fine leg and bowl short." },
+  { "id": "t13", "tags": ["sweep", "pace", "yorker"], "tip": "If the batter sweeps against pace, the fast full ball skids under the bat and traps him LBW." },
+  { "id": "t14", "tags": ["chase", "pressure", "dot", "death"], "tip": "In a tight chase, two dot balls in a row make the batter reach; follow with a wide slower ball and boundary riders out." },
+  { "id": "t15", "tags": ["perfect", "set", "variation"], "tip": "A batter timing it perfectly is set; break the rhythm with a big change in pace between balls and vary the length." },
+  { "id": "t16", "tags": ["death", "yorker", "slower"], "tip": "In the death overs, mix the yorker and the slower bouncer; keep long-on, long-off, deep midwicket and deep point back." },
+  { "id": "t17", "tags": ["dry", "offbreak", "legbreak", "spin"], "tip": "On a dry pitch, toss the spinner up outside off and let the turn do the work; keep a slip and a short leg for the bat-pad catch." },
+  { "id": "t18", "tags": ["green", "outswing", "inswing", "edge"], "tip": "On a green pitch, keep it full and let it swing; three slips are worth more than a deep fielder early on." }
+]
