@@ -10,6 +10,8 @@ import { createRenderer, type Renderer } from "@/components/render";
 import { createRenderer3D } from "@/components/render3d";
 import Dugout from "@/components/match/Dugout";
 import type { AgentName, DugoutEntry, TraceStep } from "@/lib/ai/agentTypes";
+import { decide, forgetMemory, heatMap, learn, loadMemory, markMatch, type Decision, type Memory } from "@/lib/ai/captainAgent";
+import { callMoment } from "@/lib/ai/commentator";
 import { rulePlan } from "@/lib/game/aiBowler";
 import { aiAggression, aiBat, arrowFor, arrowShot, bestShot, classifyTiming, contact, idealContact, windows, type ArrowDir } from "@/lib/game/batting";
 import { DELIVERY_NAME, FIELD_NAME, SHOTS_CONFIG, STYLE_DELIVERIES, STYLE_NAME, difficulty, ground } from "@/lib/game/config";
@@ -157,28 +159,28 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
   // ---------- AI agents (Captain, Commentator) and the AI Dugout that shows their work ----------
   const [dugout, setDugout] = useState<DugoutEntry[]>([]);
   const [dugoutOpen, setDugoutOpen] = useState(false);
-  const [claudeOn, setClaudeOn] = useState<boolean | null>(null);
-  const claudeOnRef = useRef(false);
+  // The agents run on this device: no API key, no server. The Captain's scouting report on you is saved locally.
+  const memRef = useRef<Memory | null>(null);
+  const [brain, setBrain] = useState<ReturnType<typeof heatMap> | null>(null);
+  const [brainBalls, setBrainBalls] = useState(0);
   useEffect(() => {
-    let live = true;
-    fetch("/api/agents/status")
-      .then((r) => r.json())
-      .then((d: { claude: boolean }) => {
-        if (!live) return;
-        claudeOnRef.current = d.claude;
-        setClaudeOn(d.claude);
-      })
-      .catch(() => live && setClaudeOn(false));
-    return () => {
-      live = false;
-    };
+    const mem = loadMemory();
+    memRef.current = mem;
+    if (!tutorial) markMatch(mem);
+    setBrain(heatMap(mem));
+    setBrainBalls(mem.balls);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const forgetMe = () => {
+    const mem = forgetMemory();
+    memRef.current = mem;
+    setBrain(heatMap(mem));
+    setBrainBalls(0);
+  };
   const dugoutId = useRef(0);
-  const overPlanRef = useRef<{ key: string; source: "claude" | "rules"; strategy: string; balls: BowlPlan[] } | null>(null);
-  const overReqRef = useRef("");
-  /** the agent plan behind the ball now in play, revealed in the Dugout once it has been bowled */
-  const agentBallRef = useRef<{ plan: BowlPlan; n: number; source: "claude" | "rules" } | null>(null);
-  const addDugout = (agent: AgentName, source: "claude" | "rules", title: string, steps: TraceStep[], ms?: number) => {
+  /** the Captain's decision behind the ball now in play, revealed in the Dugout once it has been bowled */
+  const decisionRef = useRef<Decision | null>(null);
+  const addDugout = (agent: AgentName, source: DugoutEntry["source"], title: string, steps: TraceStep[], ms?: number) => {
     const i = matchRef.current ? currentInnings(matchRef.current) : null;
     const when = i ? `Over ${Math.floor(i.balls / 6) + 1}` : "";
     setDugout((d) => [{ id: ++dugoutId.current, agent, source, when, title, steps, ms }, ...d].slice(0, 40));
@@ -363,53 +365,22 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
     return { ...rulePlan(sit, Math.random), source: "rules", tipsUsed: [], pressure: 1 };
   };
 
-  const overKey = () => `${m().innings.length}-${Math.floor(inn().balls / 6)}`;
-
-  /** Captain agent: at the top of each AI over, plan the whole over in the background (Claude + tools, or rules). */
-  const fetchOverPlan = async (style: BowlStyle) => {
-    const key = overKey();
-    if (overReqRef.current === key) return;
-    overReqRef.current = key;
-    const i = inn();
-    const n = 6 - (i.balls % 6);
-    try {
-      const res = await fetch("/api/agents/captain", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...situation(style), difficulty: config.difficulty, score: `${i.runs}/${i.wickets} in ${oversText(i.balls)} overs`, ballsInOver: n }),
-      });
-      if (!res.ok) return;
-      const data = (await res.json()) as { source: "claude" | "rules"; strategy: string; balls: BowlPlan[]; trace: TraceStep[]; ms: number };
-      if (overKey() !== key) return; // the over finished before the plan arrived
-      // pad so index = ball of the over (balls already bowled this over keep their own plan)
-      const offset = 6 - n;
-      overPlanRef.current = { key, source: data.source, strategy: data.strategy, balls: [...Array<BowlPlan>(offset).fill(data.balls[0]), ...data.balls] };
-      addDugout("Captain", data.source, `Over plan: ${data.strategy}`, data.trace, data.ms);
-    } catch {
-      /* the per-ball captain keeps bowling */
-    }
-  };
-
   const startAiDelivery = async () => {
     const R = rt.current;
     if (R.planPending) return;
     R.planPending = true;
     setPhase("plan");
-    const agentsOn = Boolean(config.captainAI) && !practice && !tutorial;
-    agentBallRef.current = null;
+    decisionRef.current = null;
     let plan: BowlPlan | null = null;
-    if (agentsOn) {
-      const op = overPlanRef.current;
-      const idx = inn().balls % 6;
-      const ball = op && op.key === overKey() ? op.balls[idx] : undefined;
-      if (op && ball && STYLE_DELIVERIES[R.style].includes(ball.type)) {
-        plan = { ...ball, commentary: pickOne(BUILD_UP) };
-        agentBallRef.current = { plan: ball, n: idx + 1, source: op.source };
-      } else {
-        void fetchOverPlan(R.style);
-      }
+    const mem = memRef.current;
+    if (!tutorial && mem) {
+      // Captain agent: observe, recall, think, decide (it learns once the ball is played)
+      const i = inn();
+      const dec = decide(mem, { ...situation(R.style), batter: i.batters[i.striker]?.name ?? "The batter" });
+      decisionRef.current = dec;
+      plan = { ...dec.plan, commentary: pickOne(BUILD_UP) };
     }
-    plan ??= await requestPlan(R.style, agentsOn);
+    plan ??= await requestPlan(R.style, false);
     if (config.preset?.field) plan = { ...plan, field: config.preset.field };
     R.plan = plan;
     R.fielders = fieldFor(plan.field, R.style, diff, g.boundary);
@@ -423,7 +394,7 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
     const seq = ++adviceSeq.current;
     const ball = inn().balls + inn().thisOver.length * 0.01;
     setAdvice({ status: "loading" });
-    const plan = await requestPlan(rt.current.style, Boolean(config.captainAI));
+    const plan = await requestPlan(rt.current.style, false);
     if (seq !== adviceSeq.current || rt.current.phase !== "ready" || !humanBowling()) return;
     if (!STYLE_DELIVERIES[rt.current.style].includes(plan.type)) plan.type = STYLE_DELIVERIES[rt.current.style][0];
     setAdvice({ status: "ready", plan, ball });
@@ -599,36 +570,34 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
     const batKit = config.teams[before.team];
     const res = applyOutcome(m(), o);
     R.applied = res;
-    // AI Dugout: reveal the Captain's plan for the ball just bowled (never before, so it can't give the ball away)
-    const ab = agentBallRef.current;
-    if (ab) {
-      agentBallRef.current = null;
-      const p = ab.plan;
-      addDugout("Captain", ab.source, `Ball ${ab.n}: ${DELIVERY_NAME[p.type]}, ${p.length} on ${p.line} (${FIELD_NAME[p.field]} field) → ${o.wicket ? "WICKET" : `${o.batRuns} run${o.batRuns === 1 ? "" : "s"}`}`, p.reason ? [{ kind: "answer", name: "why", detail: p.reason }] : []);
+    // Captain agent: learn from this ball, then show its whole loop in the Dugout (never before the ball, so it can't give it away)
+    const dec = decisionRef.current;
+    const mem = memRef.current;
+    if (dec && mem) {
+      decisionRef.current = null;
+      const step = learn(mem, dec, { wicket: Boolean(o.wicket), batRuns: o.batRuns, timing: o.contact.kind === "edge" || o.contact.kind === "miss" ? "miss" : o.contact.timing }, dec.plan.type);
+      const p = dec.plan;
+      addDugout("Captain", "device", `${DELIVERY_NAME[p.type]}, ${p.length} on ${p.line} → ${o.wicket ? "WICKET" : `${o.batRuns} run${o.batRuns === 1 ? "" : "s"}`}`, [...dec.trace, step]);
+      setBrain(heatMap(mem));
+      setBrainBalls(mem.balls);
     }
-    // Commentator agent: Claude calls the big moments when it's switched on
-    if (claudeOnRef.current && !practice && !tutorial && (o.wicket || o.batRuns >= 4)) {
+    // Commentator agent: calls the big moments from what it reads of the match
+    if (!tutorial && (o.wicket || o.batRuns >= 4)) {
       const after = inn();
-      const ev = o.wicket ? `WICKET: ${outCard?.name ?? strikerCard.name} out ${o.wicket.kind}. ${o.text}` : `${o.batRuns === 6 ? "SIX" : "FOUR"}: ${o.text}`;
-      const sent = Date.now();
-      void fetch("/api/agents/commentary", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          event: ev.slice(0, 200),
-          batter: strikerCard.name,
-          bowler: before.bowlers[before.bowler]?.name ?? "the bowler",
-          score: `${after.runs}/${after.wickets} after ${oversText(after.balls)} overs`,
-          situation: after.target ? `Chasing ${after.target}: ${Math.max(0, after.target - after.runs)} more needed.` : `First innings.`,
-        }),
-      })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d: { source: "claude" | "rules"; line: string | null; ms: number } | null) => {
-          if (!d?.line) return;
-          if (Date.now() - sent < 6000) setCommentary(d.line);
-          addDugout("Commentator", d.source, d.line, [{ kind: "note", name: "moment", detail: ev.slice(0, 120) }], d.ms);
-        })
-        .catch(() => {});
+      const scoreNow = (o.wicket?.who === "nonstriker" ? before.batters[before.nonStriker] : strikerCard).runs + (o.wicket ? 0 : o.batRuns);
+      const call = callMoment({
+        kind: o.wicket ? "wicket" : o.batRuns === 6 ? "six" : "four",
+        how: o.wicket?.kind,
+        batter: (outCard ?? strikerCard).name,
+        bowler: before.bowlers[before.bowler]?.name ?? "the bowler",
+        shot: o.contact.shot,
+        delivery: DELIVERY_NAME[o.delivery.plan.type]?.toLowerCase(),
+        batterScore: scoreNow,
+        need: after.target ? Math.max(0, after.target - after.runs) : null,
+        ballsLeft: practice ? 0 : ballsLeft(m()),
+      });
+      setCommentary(call.line);
+      addDugout("Commentator", "device", call.line, call.trace);
     }
     // Effects
     const reduce = settingsRef.current.reduceMotion;
@@ -1276,9 +1245,9 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
 
       {/* Top-right controls */}
       <div className={styles.topRight}>
-        {!practice && !tutorial && (
+        {!tutorial && (
           <button className={`${styles.chip} ${styles.chipSm} ${styles.dugoutBtn} ${dugoutOpen ? styles.dugoutBtnOn : ""}`} onClick={() => setDugoutOpen((v) => !v)} aria-pressed={dugoutOpen} aria-label="AI Dugout: see what the AI agents are doing (G)">
-            <span className={`${styles.aiDot} ${claudeOn ? styles.aiDotOn : ""}`} aria-hidden />
+            <span className={`${styles.aiDot} ${styles.aiDotOn}`} aria-hidden />
             <span className={styles.viewName}>AI Dugout</span>
             <span className={styles.dugoutShort}>AI</span>
             {dugout.length ? <b className={styles.dugoutCount}>{dugout.length}</b> : null}
@@ -1333,7 +1302,7 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
         </div>
       )}
 
-      <Dugout entries={dugout} claude={claudeOn} open={dugoutOpen} onClose={() => setDugoutOpen(false)} />
+      <Dugout entries={dugout} brain={brain} brainBalls={brainBalls} onForget={forgetMe} open={dugoutOpen} onClose={() => setDugoutOpen(false)} />
 
       {tutorial && <TutorialTip step={tutStep} />}
 

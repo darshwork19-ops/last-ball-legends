@@ -1,5 +1,6 @@
 "use client";
 
+import { heatMap, loadMemory, zoneName } from "@/lib/ai/captainAgent";
 import { useEffect, useState } from "react";
 import { STYLE_NAME } from "@/lib/game/config";
 import { oversText } from "@/lib/game/match";
@@ -176,6 +177,24 @@ function CoachCard({ match }: { match: Match }) {
   const balls = inns.reduce((a, i) => a + i.balls, 0);
   const summary = `${runs}/${wkts} in ${oversText(balls)} overs${match.result ? `, ${match.result.text}` : ""}`.slice(0, 120);
 
+  // what the learning Captain now knows about you (from its scouting report on this device)
+  const [scout, setScout] = useState<string | null>(null);
+  useEffect(() => {
+    const mem = loadMemory();
+    if (mem.balls < 6) return;
+    let best: { k: string; p: number } | null = null;
+    let worst: { k: string; p: number } | null = null;
+    for (const row of heatMap(mem))
+      for (const c of row.cells) {
+        if (c.n < 1) continue;
+        const k = zoneName(row.length, c.line);
+        if (!best || c.p > best.p) best = { k, p: c.p };
+        if (!worst || c.p < worst.p) worst = { k, p: c.p };
+      }
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (best && worst) setScout(`you struggle most against ${best.k} and score freely off ${worst.k}. Expect more ${best.k} next match.`);
+  }, []);
+
   useEffect(() => {
     if (!history.length) return;
     let live = true;
@@ -198,7 +217,7 @@ function CoachCard({ match }: { match: Match }) {
     <section className={styles.coachCard} aria-live="polite">
       <div className={styles.coachHead}>
         <span className={styles.kicker}>Coach agent</span>
-        {data ? <span className={`${styles.coachSource} ${data.source === "claude" ? styles.coachSourceAi : ""}`}>{data.source === "claude" ? "Claude" : "Rules"}</span> : null}
+        {data ? <span className={`${styles.coachSource} ${data.source === "claude" ? styles.coachSourceAi : ""}`}>{data.source === "claude" ? "Claude" : "On-device"}</span> : null}
       </div>
       {!data ? (
         <p className={styles.coachWait}>Reviewing your innings…</p>
@@ -225,6 +244,11 @@ function CoachCard({ match }: { match: Match }) {
           <p className={styles.coachDrill}>
             <b>Drill</b> {data.report.drill}
           </p>
+          {scout ? (
+            <p className={styles.coachDrill}>
+              <b>The Captain has learned</b> {scout}
+            </p>
+          ) : null}
           <button className={styles.coachSteps} onClick={() => setShowSteps((v) => !v)} aria-expanded={showSteps}>
             {showSteps ? "Hide" : "Show"} how the agent worked ({data.trace.length} steps)
           </button>

@@ -12,7 +12,8 @@ export type AgentName = "Captain" | "Commentator" | "Coach";
 export interface DugoutEntry {
   id: number;
   agent: AgentName;
-  source: "claude" | "rules";
+  /** device = the on-device agents (no API key); claude / rules = the optional server agents */
+  source: "device" | "claude" | "rules";
   /** when it happened, e.g. "Over 4" */
   when: string;
   title: string;
