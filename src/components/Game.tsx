@@ -118,9 +118,9 @@ export default function Game() {
       }
       const s = result.summary;
       track(profile, "match", { mode: c.mode, difficulty: c.difficulty, overs: c.overs, view: profile.settings.view, won: s.won, runs: s.runs, balls: s.balls, fours: s.fours, sixes: s.sixes, perfects: s.perfects, outs: s.outs, wickets: s.wickets, team: s.teamScore, opp: s.oppScore, result: s.resultText });
-      // ask for feedback after the second real match, once
+      // ask for feedback after the tester's first real match, once
       const played = (profile.stats.matches ?? 0) + 1;
-      if (!profile.feedbackCount && played >= 2 && c.mode !== "practice") setTimeout(() => setFeedback(`after match ${played}`), 1800);
+      if (!profile.feedbackCount && c.mode !== "practice") setTimeout(() => setFeedback(`after match ${played}`), 1800);
       setPlaying(null);
       setFinished(result);
       setScreen("result");
