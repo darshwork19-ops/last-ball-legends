@@ -13,6 +13,8 @@ export interface Stadium {
   strikerStumps: THREE.Mesh[];
   strikerBails: THREE.Mesh[];
   crowd: THREE.Texture[];
+  /** 3D fans in the stands: set time (s) and excite (0-1) every frame */
+  fans: { time: { value: number }; excite: { value: number }; wave: { value: number } };
   sun: THREE.DirectionalLight;
   ballColor: string;
   dispose(): void;
@@ -351,6 +353,73 @@ export function buildStadium(groundId: string, time: TimeOfDay, pitch: PitchType
       group.add(riser);
     }
   });
+  // 3D fans on the terraces: one instanced body and one instanced head per seat, bounced in the vertex shader
+  const fans = { time: { value: 0 }, excite: { value: 0 }, wave: { value: 0 } };
+  {
+    const lite = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
+    const spacing = lite ? 1.0 : 0.78;
+    const rowGap = lite ? 1.5 : 1.15;
+    const seats: { x: number; y: number; z: number; a: number }[] = [];
+    tiers.forEach(([r0, r1, h0, h1], ti) => {
+      const rows = Math.floor((r1 - r0) / rowGap);
+      for (let k = 0; k < rows; k++) {
+        const f = (k + 0.5) / rows;
+        const r = r0 + (r1 - r0) * f;
+        const h = h0 + (h1 - h0) * f;
+        const circ = Math.PI * 2 * r * ((1 + sx) / 2);
+        const n = Math.floor(circ / spacing);
+        for (let i = 0; i < n; i++) {
+          if (rnd() < 0.22) continue; // empty seats
+          const a = (i / n) * Math.PI * 2 + (k % 2) * (Math.PI / n);
+          const x = Math.cos(a) * r * sx;
+          const zz = Math.sin(a) * r;
+          if (ti === 0 && Math.abs(x) < 9 && Math.abs(zz) > r * 0.9) continue; // sightscreens
+          seats.push({ x, y: h, z: PITCH_MID + zz, a });
+        }
+      }
+    });
+    const bodyG = keep(new THREE.BoxGeometry(0.44, 0.56, 0.26).translate(0, 0.3, 0));
+    const headG = keep(new THREE.OctahedronGeometry(0.13, 1).translate(0, 0.72, 0));
+    const phase = new Float32Array(seats.length);
+    for (let i = 0; i < seats.length; i++) phase[i] = rnd() * 6.283;
+    const bounce = (m: THREE.Material) => {
+      m.onBeforeCompile = (sh) => {
+        sh.uniforms.uTime = fans.time;
+        sh.uniforms.uExcite = fans.excite;
+        sh.uniforms.uWave = fans.wave;
+        sh.vertexShader = sh.vertexShader
+          .replace("#include <common>", "#include <common>\nattribute float aPhase;\nuniform float uTime;\nuniform float uExcite;\nuniform float uWave;")
+          .replace(
+            "#include <begin_vertex>",
+            "#include <begin_vertex>\nfloat jump = uExcite * max(0.0, sin(uTime * 9.0 + aPhase * 3.0)) * 0.45;\nfloat idle = sin(uTime * 1.3 + aPhase) * 0.02;\nfloat ang = atan(instanceMatrix[3].z - " + PITCH_MID.toFixed(2) + ", instanceMatrix[3].x);\nfloat wv = uWave * smoothstep(0.82, 1.0, cos(ang - uTime * 0.8));\ntransformed.y += jump + idle + wv * 0.55;",
+          );
+      };
+      return m;
+    };
+    const mk = (g: THREE.BufferGeometry, colorOf: (i: number) => string) => {
+      const m = bounce(new THREE.MeshLambertMaterial({ color: "#ffffff" }));
+      const im = new THREE.InstancedMesh(g, m, seats.length);
+      const o = new THREE.Object3D();
+      const c = new THREE.Color();
+      seats.forEach((p, i) => {
+        o.position.set(p.x, p.y, p.z);
+        o.rotation.set(0, Math.atan2(-p.x, PITCH_MID - p.z), 0);
+        o.scale.setScalar(0.92 + ((i * 7919) % 17) / 100);
+        o.updateMatrix();
+        im.setMatrixAt(i, o.matrix);
+        im.setColorAt(i, c.set(colorOf(i)));
+      });
+      g.setAttribute("aPhase", new THREE.InstancedBufferAttribute(phase, 1));
+      im.instanceMatrix.needsUpdate = true;
+      im.frustumCulled = false;
+      group.add(im);
+    };
+    const shirt = (i: number) => shade(CROWD_COLORS[(i * 2654435761) % CROWD_COLORS.length], pal.crowdMul * 0.95);
+    const skins = ["#f1c9a5", "#d9a37a", "#b97d53", "#8d5a3b"];
+    mk(bodyG, shirt);
+    mk(headG, (i) => shade(skins[(i * 40503) % 4], pal.crowdMul));
+  }
+
   // back wall and roof
   const backR = standBase + 36;
   const back = new THREE.Mesh(keep(new THREE.CylinderGeometry(backR, backR, 10, 120, 1, true)), mat(shade(g.standColor, pal.standMul * 0.55), 0.9));
@@ -379,6 +448,24 @@ export function buildStadium(groundId: string, time: TimeOfDay, pitch: PitchType
       c.fillRect(0, 0, 128, 128);
     }),
   );
+  const lampTex = tex(
+    canvasTex(256, 160, (c) => {
+      c.fillStyle = "#3a3f47";
+      c.fillRect(0, 0, 256, 160);
+      for (let r = 0; r < 5; r++)
+        for (let i = 0; i < 8; i++) {
+          const gr = c.createRadialGradient(16 + i * 32, 16 + r * 32, 1, 16 + i * 32, 16 + r * 32, 14);
+          gr.addColorStop(0, "#ffffff");
+          gr.addColorStop(0.6, "#f4f1e4");
+          gr.addColorStop(1, "#8a8f96");
+          c.fillStyle = gr;
+          c.beginPath();
+          c.arc(16 + i * 32, 16 + r * 32, 12, 0, Math.PI * 2);
+          c.fill();
+        }
+    }),
+  );
+  lampTex.colorSpace = THREE.SRGBColorSpace;
   for (const a of [0.7, 2.44, 3.84, 5.58]) {
     const rx = (backR + 6) * sx;
     const rz = backR + 6;
@@ -389,7 +476,13 @@ export function buildStadium(groundId: string, time: TimeOfDay, pitch: PitchType
     group.add(tower);
     const head = new THREE.Mesh(
       headG,
-      new THREE.MeshStandardMaterial({ color: "#d9dde2", emissive: new THREE.Color(pal.floodlights ? "#fffbe8" : "#000000"), emissiveIntensity: pal.floodlights ? 2.2 : 0 }),
+      new THREE.MeshStandardMaterial({
+        color: "#ffffff",
+        map: lampTex,
+        emissive: new THREE.Color(pal.floodlights ? "#fffbe8" : "#000000"),
+        emissiveMap: lampTex,
+        emissiveIntensity: pal.floodlights ? 2.4 : 0,
+      }),
     );
     head.position.set(x, 59, z);
     head.lookAt(0, 0, PITCH_MID);
@@ -410,6 +503,7 @@ export function buildStadium(groundId: string, time: TimeOfDay, pitch: PitchType
     strikerStumps,
     strikerBails,
     crowd: crowdTextures,
+    fans,
     sun,
     ballColor,
     dispose() {

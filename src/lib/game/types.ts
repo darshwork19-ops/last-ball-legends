@@ -324,4 +324,6 @@ export interface SceneState {
   aimMarker: null | { x: number; y: number };
   shake: number; // camera shake 0-1
   now: number; // performance.now() for animations
+  /** Set while an action replay plays: 0..1 through the replay */
+  replay?: number;
 }

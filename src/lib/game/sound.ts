@@ -193,6 +193,8 @@ export const sfx = {
   lose: () => [392, 349, 311, 262].forEach((f, i) => tone(f, 0.3, "sine", 0.1, { delay: i * 0.16 })),
   reward: () => [880, 1175, 1568].forEach((f, i) => tone(f, 0.16, "sine", 0.12, { delay: i * 0.08 })),
   meterTick: () => tone(1400, 0.02, "square", 0.03),
+  /** the action replay rolls */
+  whoosh: () => tone(420, 0.35, "sine", 0.08, { slide: 140 }),
 };
 
 // ---------- voice ----------

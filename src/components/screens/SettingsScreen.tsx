@@ -70,6 +70,7 @@ export default function SettingsScreen({ profile, setProfile, go }: ScreenProps)
                 { value: "classic", label: "Classic 2D", sub: "Lightest on old phones" },
               ]}
             />
+            <Toggle label="Action replays" sub="Slow-motion replay of every six and big wicket (any key skips)" value={s.replays !== false} onChange={(v) => set({ replays: v })} />
             <Toggle label="Reduce motion" sub="Calmer menus, less camera shake" value={s.reduceMotion} onChange={(v) => set({ reduceMotion: v })} />
           </Section>
         </div>

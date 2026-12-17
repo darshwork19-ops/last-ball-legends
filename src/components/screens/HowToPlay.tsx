@@ -121,6 +121,7 @@ export default function HowToPlay({ profile, go, onStart }: ScreenProps) {
                 <li>Bowling: arrows move your aim, <kbd>Space</kbd> bowls</li>
                 <li><kbd>C</kbd> Change camera</li>
                 <li><kbd>G</kbd> Open the AI Dugout: see what the Captain, Commentator and Coach agents are doing</li>
+                <li>Any key or tap skips an action replay (sixes and big wickets get one; turn them off in Settings)</li>
                 <li><kbd>R</kbd> Safe / Aggressive running</li>
                 <li><kbd>P</kbd> or <kbd>Esc</kbd> Pause</li>
                 <li><kbd>M</kbd> Mute</li>

@@ -53,6 +53,11 @@ export default function Game() {
   const [finished, setFinished] = useState<Finished | null>(null);
   const [feedback, setFeedback] = useState<null | string>(null);
 
+  // Fetch the 3D player models while the menus are up, so matches open with them ready.
+  useEffect(() => {
+    void import("./render3d/rig").then((m) => m.loadPlayerModels());
+  }, []);
+
   // The save lives in localStorage, so load it after hydration.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect

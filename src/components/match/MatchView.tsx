@@ -86,7 +86,30 @@ interface Runtime {
   planPending: boolean;
   postHold: number;
   approved: BowlPlan | null;
+  /** last few seconds of scenes, for the action replay */
+  rec: SceneState[];
+  replay: null | { frames: SceneState[]; t: number; dur: number; from: number; speed: number };
+  replayDone: boolean;
 }
+
+/** Copy the parts of a scene that change in place, so a recorded frame stays as it was. */
+const snapScene = (s: SceneState): SceneState => ({
+  ...s,
+  ball: s.ball && { ...s.ball },
+  ballTrail: s.ballTrail.slice(),
+  bowler: { ...s.bowler },
+  batter: { ...s.batter },
+  aerial: s.aerial && { ...s.aerial },
+  fielders: s.fielders.map((f) => ({ ...f })),
+  flash: null,
+  timingRing: null,
+  bounceMarker: null,
+  aimMarker: null,
+  shake: 0,
+});
+const REPLAY_SPEED = 0.5;
+/** longest a replay may run (ms); longer clips play a little faster */
+const REPLAY_MAX = 5200;
 
 const RUNUP_MS = { pace: 1500, swing: 1400, offspin: 950, legspin: 1000 } as const;
 const FOLLOW_MS = 420;
@@ -194,6 +217,7 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
   const [fs, setFs] = useState(false);
   const [nets, setNets] = useState({ balls: 0, runs: 0, outs: 0, perfect: 0 });
   const [speedGun, setSpeedGun] = useState<null | { kmh: number; name: string; style: BowlStyle }>(null);
+  const [replaying, setReplaying] = useState(false);
   const [review, setReview] = useState<null | { d: Delivery; kind: "map" | "track"; out: boolean }>(null);
   const [card, setCard] = useState<EventCardData | null>(null);
   const overCardRef = useRef("");
@@ -280,6 +304,9 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
     R.batter = { kind: "stance" };
     R.stumps = null;
     R.umpire = null;
+    R.rec = [];
+    R.replay = null;
+    R.replayDone = false;
     setHint(null);
     setSpeedGun(null);
     setReview(null);
@@ -810,6 +837,10 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
       R.last = now;
       if (!pausedRef.current) step(dt);
       const scene = buildScene();
+      if (!pausedRef.current && !R.replay && (R.phase === "runup" || R.phase === "flight" || R.phase === "follow" || R.phase === "aerial")) {
+        R.rec.push(snapScene(scene));
+        if (R.rec.length > 420) R.rec.shift();
+      }
       const W = window.innerWidth;
       const H = window.innerHeight;
       try {
@@ -920,9 +951,22 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
         }
         break;
       }
-      case "post":
+      case "post": {
+        if (R.replay) {
+          R.replay.t += dt;
+          if (R.replay.t >= R.replay.dur) endReplay();
+          break;
+        }
+        if (!R.replayDone && el > 1100) {
+          R.replayDone = true;
+          if (shouldReplay()) {
+            startReplay();
+            break;
+          }
+        }
         if (el >= R.postHold) afterPost();
         break;
+      }
       case "pause-over":
         if (el >= 1700) nextBall();
         break;
@@ -931,8 +975,65 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
     }
   };
 
+  /** Sixes and the dramatic wickets get a slow-motion replay (not in the tutorial or a 2-player game's quick flow). */
+  const shouldReplay = () => {
+    const R = rt.current;
+    const o = R.outcome;
+    if (!o || tutorial || !settings.replays === false || R.rec.length < 30) return false;
+    if (o.batRuns === 6) return true;
+    const k = o.wicket?.kind;
+    return k === "bowled" || k === "caught" || k === "stumped";
+  };
+
+  const startReplay = () => {
+    const R = rt.current;
+    const frames = R.rec;
+    const from = Math.max(frames[0].now, R.releaseAt - 300);
+    // from just before release to ~1.6s after the ball was struck or passed the bat
+    const hitAt = R.swing?.at ?? R.releaseAt + R.contactT * 1000 * diff.timeScale;
+    const to = Math.min(frames[frames.length - 1].now, hitAt + 1600);
+    if (to - from < 400) return;
+    const speed = Math.max(REPLAY_SPEED, (to - from) / REPLAY_MAX);
+    R.replay = { frames, t: 0, dur: (to - from) / speed, from, speed };
+    setReplaying(true);
+    sfx.whoosh();
+  };
+
+  const endReplay = () => {
+    const R = rt.current;
+    R.replay = null;
+    // a short beat after the replay before the next ball
+    R.phaseAt = R.clock - Math.max(0, R.postHold - 800);
+    setReplaying(false);
+  };
+
+  /** The recorded scene at the replay's current moment, with the ball and clock interpolated for smooth slow motion. */
+  const replayScene = (): SceneState => {
+    const rp = rt.current.replay!;
+    const t = rp.from + rp.t * rp.speed;
+    const f = rp.frames;
+    let i = 0;
+    while (i < f.length - 2 && f[i + 1].now <= t) i++;
+    const a = f[i];
+    const b = f[Math.min(f.length - 1, i + 1)];
+    const k = b.now > a.now ? Math.max(0, Math.min(1, (t - a.now) / (b.now - a.now))) : 0;
+    const lerp = (x: number, y: number) => x + (y - x) * k;
+    const ball = a.ball && b.ball ? { ...a.ball, x: lerp(a.ball.x, b.ball.x), y: lerp(a.ball.y, b.ball.y), z: lerp(a.ball.z, b.ball.z) } : a.ball;
+    const aerial = a.aerial && b.aerial ? { ...a.aerial, t: lerp(a.aerial.t, b.aerial.t), runnerProgress: lerp(a.aerial.runnerProgress, b.aerial.runnerProgress) } : a.aerial;
+    return {
+      ...a,
+      ball,
+      aerial,
+      bowler: { ...a.bowler, runUp: lerp(a.bowler.runUp, b.bowler.runUp), followThrough: lerp(a.bowler.followThrough, b.bowler.followThrough) },
+      now: lerp(a.now, b.now),
+      crowdExcitement: Math.max(a.crowdExcitement, 0.6),
+      replay: Math.min(1, rp.t / rp.dur),
+    };
+  };
+
   const buildScene = (): SceneState => {
     const R = rt.current;
+    if (R.replay) return replayScene();
     const i = inn();
     const batTeam = config.teams[i.team];
     const bowlTeam = config.teams[1 - i.team];
@@ -1038,6 +1139,11 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
         return;
       }
       if (pausedRef.current) return;
+      if (rt.current.replay) {
+        // any key skips the replay
+        rt.current.replay.t = rt.current.replay.dur;
+        return;
+      }
       if (e.key === "r" || e.key === "R") toggleRunning();
       if (e.key === "c" || e.key === "C") cycleView();
       if (e.key === "g" || e.key === "G") setDugoutOpen((v) => !v);
@@ -1145,6 +1251,7 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
   return (
     <div
       className={styles.root}
+      data-replay={replaying ? "1" : undefined}
       onPointerDown={(e) => {
         unlockAudio();
         if (e.target === canvasRef.current) aimAt(e.clientX, e.clientY);
@@ -1201,6 +1308,16 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
       )}
       {timingChip && batting && <TimingMeter key={timingChip.key} timing={timingChip.timing} ms={timingChip.ms} win={windows(bdiff)} />}
       {speedGun && phase !== "ready" && phase !== "plan" && <SpeedGun kmh={speedGun.kmh} name={speedGun.name} style={speedGun.style} />}
+      {replaying && (
+        <button
+          className={styles.replaySkip}
+          aria-label="Skip the replay"
+          onClick={() => {
+            const rp = rt.current.replay;
+            if (rp) rp.t = rp.dur;
+          }}
+        />
+      )}
       {review && (phase === "post" || phase === "pause-over") && (review.kind === "track" ? <BallTracking d={review.d} out={review.out} /> : <PitchMap d={review.d} />)}
       {card && <EventCard key={card.key} c={card} onDone={() => setCard(null)} />}
       {banner && (
@@ -1607,6 +1724,9 @@ function freshRuntime(): Runtime {
     planPending: false,
     postHold: 1300,
     approved: null,
+    rec: [],
+    replay: null,
+    replayDone: false,
   };
 }
 

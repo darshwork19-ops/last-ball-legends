@@ -1217,3 +1217,17 @@
     width: min(100%, 360px);
   }
 }
+
+/* ---------- action replay: tap anywhere to skip ---------- */
+.replaySkip {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.root[data-replay="1"] > :not(.canvas):not(.replaySkip) {
+  visibility: hidden;
+  pointer-events: none;
+}

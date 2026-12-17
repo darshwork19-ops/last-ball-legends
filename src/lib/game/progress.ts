@@ -21,6 +21,8 @@ export interface Settings {
   muted: boolean;
   defaultDifficulty: DifficultyId;
   running: RunningMode;
+  /** slow-motion replays of sixes and big wickets (on unless turned off) */
+  replays?: boolean;
   coach: boolean; // Coach mode: the AI captain suggests a plan when you bowl; you approve, edit or skip it
   view: ViewMode; // match camera: 3D broadcast (behind the batter), batter's eye, TV angle, or classic 2D
   /** camera settings version; saves from before 2 move to the broadcast camera once */

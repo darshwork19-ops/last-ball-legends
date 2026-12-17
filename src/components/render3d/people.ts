@@ -1,6 +1,7 @@
 // Low-poly 3D cricketers. Each body is a set of limb meshes placed between joint points every frame,
 // so one rig covers standing, running, bowling, diving, batting and umpire signals.
 import * as THREE from "three";
+import { RiggedBody, cloneBat, playerModelsReady } from "./rig";
 
 export type J = [number, number, number]; // local x (right), y (up), z (forward)
 
@@ -104,19 +105,31 @@ export function limb(m: THREE.Mesh, a: J, b: J, r: number) {
 export class Human {
   root = new THREE.Group();
   private body = new THREE.Group();
-  private torso: THREE.Mesh;
-  private hips: THREE.Mesh;
-  private head: THREE.Mesh;
-  private hat: THREE.Object3D;
+  private rig: RiggedBody | null = null;
+  private torso!: THREE.Mesh;
+  private hips!: THREE.Mesh;
+  private head!: THREE.Mesh;
+  private hat!: THREE.Object3D;
   private parts: Record<string, THREE.Mesh> = {};
   private feet: THREE.Mesh[] = [];
   private hands: THREE.Mesh[] = [];
   private joints: Record<string, THREE.Mesh> = {};
-  private neck: THREE.Mesh;
-  private collar: THREE.Mesh;
-  private pads: boolean;
+  private neck!: THREE.Mesh;
+  private collar!: THREE.Mesh;
+  private pads = false;
+
+  /** True when this body is the Blender model (false: the simple fallback used until it loads). */
+  get rigged() {
+    return this.rig !== null;
+  }
 
   constructor(o: HumanOpts) {
+    if (playerModelsReady()) {
+      this.rig = new RiggedBody(o);
+      this.body.add(this.rig.object);
+      this.root.add(this.body);
+      return;
+    }
     this.pads = Boolean(o.pads);
     this.root.add(this.body);
     const shirt = mat(o.shirt);
@@ -228,6 +241,10 @@ export class Human {
   }
 
   pose(j: Joints) {
+    if (this.rig) {
+      this.rig.pose(j);
+      return;
+    }
     limb(this.torso, j.pelvis, j.neck, 0.155);
     this.torso.scale.x = 0.19;
     this.torso.scale.z = 0.12;
@@ -372,8 +389,18 @@ export function handsUp(): Joints {
 
 // ---------- the bat ----------
 
+/** Swap a bat built by makeBat for the Blender bat once the models have loaded. */
+export function upgradeBat(g: THREE.Group): boolean {
+  const b = cloneBat();
+  if (!b) return false;
+  g.clear();
+  g.add(b);
+  return true;
+}
+
 export function makeBat(): { group: THREE.Group; blade: THREE.Object3D } {
   const g = new THREE.Group();
+  if (upgradeBat(g)) return { group: g, blade: g };
   const handle = new THREE.Mesh(CYL, mat("#1d1f24", 0.8));
   handle.scale.set(0.017, 0.3, 0.017);
   handle.position.y = -0.15;

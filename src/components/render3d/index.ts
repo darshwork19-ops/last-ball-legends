@@ -8,7 +8,9 @@ import { ballAt as playBallAt, fielderPos } from "../render/aerial";
 import { drawFlash, drawSparks } from "../render/effects";
 import { SKIN } from "../render/palette";
 import type { Renderer } from "../render";
-import { Human, bowling, handsUp, makeBat, mat, running, standing, umpireSignal, type J, type Joints } from "./people";
+import { Human, bowling, handsUp, makeBat, mat, running, standing, umpireSignal, upgradeBat, type J, type Joints } from "./people";
+import { onPlayerModels } from "./rig";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { buildStadium, PITCH_MID, type Stadium } from "./stadium";
 
 export type View3D = "pov" | "bowler" | "tv" | "behind";
@@ -62,6 +64,36 @@ function cssFont(varName: string, fallback: string): string {
   return v ? `${v}, ${fallback}` : fallback;
 }
 
+const TOUCH = typeof window !== "undefined" && Boolean(window.matchMedia?.("(pointer: coarse)").matches);
+
+/** Letterbox bars, a REPLAY tag and a progress line while an action replay plays. */
+function drawReplayFrame(c: CanvasRenderingContext2D, W: number, H: number, p: number, font: string) {
+  const bar = Math.round(H * 0.085);
+  const fade = Math.min(1, p * 12, (1 - p) * 12);
+  c.save();
+  c.globalAlpha = fade;
+  c.fillStyle = "rgba(0,0,0,0.88)";
+  c.fillRect(0, 0, W, bar);
+  c.fillRect(0, H - bar, W, bar);
+  const x = Math.max(16, W * 0.03);
+  const y = bar / 2;
+  c.fillStyle = "#ff3b3b";
+  c.beginPath();
+  c.arc(x + 6, y, 6, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = "#ffffff";
+  c.font = `${Math.round(Math.max(16, bar * 0.42))}px ${font}`;
+  c.textBaseline = "middle";
+  c.fillText("REPLAY", x + 20, y + 1);
+  c.font = `600 ${Math.round(Math.max(11, bar * 0.24))}px system-ui, sans-serif`;
+  c.textAlign = "right";
+  c.fillStyle = "rgba(255,255,255,0.7)";
+  c.fillText(TOUCH ? "Tap to skip" : "Press any key to skip", W - x, y + 1);
+  c.fillStyle = "#f5c542";
+  c.fillRect(0, H - bar, W * p, 3);
+  c.restore();
+}
+
 export function createRenderer3D(canvas: HTMLCanvasElement, getView: () => View3D): Renderer {
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   gl.outputColorSpace = THREE.SRGBColorSpace;
@@ -80,6 +112,12 @@ export function createRenderer3D(canvas: HTMLCanvasElement, getView: () => View3
   let display = "";
 
   const scene3 = new THREE.Scene();
+  // soft image-based light so kit, helmets and bats pick up real reflections
+  const pmrem = new THREE.PMREMGenerator(gl);
+  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene3.environment = envTex;
+  scene3.environmentIntensity = 0.35;
+  pmrem.dispose();
   const cam = new THREE.PerspectiveCamera(45, 1, 0.05, 2500);
   scene3.add(cam);
   const dyn = new THREE.Group();
@@ -93,13 +131,28 @@ export function createRenderer3D(canvas: HTMLCanvasElement, getView: () => View3
   let striker: Human | null = null;
   let nonStriker: Human | null = null;
   let bowler: Human | null = null;
-  const umpire = new Human({ shirt: "#e6edf3", trousers: "#23262d", skin: SKIN[2], headwear: "hat", headColor: "#f4f4ef" });
-  const legUmpire = new Human({ shirt: "#e6edf3", trousers: "#23262d", skin: SKIN[3], headwear: "hat", headColor: "#f4f4ef" });
+  const makeUmpire = (skin: string) => new Human({ shirt: "#e6edf3", trousers: "#23262d", skin, headwear: "hat", headColor: "#f4f4ef" });
+  let umpire = makeUmpire(SKIN[2]);
+  let legUmpire = makeUmpire(SKIN[3]);
   dyn.add(umpire.root, legUmpire.root);
   const fielders = new Map<string, Human>();
 
   const bat = makeBat();
   dyn.add(bat.group);
+
+  // When the Blender models arrive, rebuild everyone who was made with the simple fallback body
+  const offModels = onPlayerModels(() => {
+    if (umpire.rigged) return;
+    dyn.remove(umpire.root, legUmpire.root);
+    umpire = makeUmpire(SKIN[2]);
+    legUmpire = makeUmpire(SKIN[3]);
+    dyn.add(umpire.root, legUmpire.root);
+    kitKey.bat = "";
+    kitKey.field = "";
+    for (const h of fielders.values()) dyn.remove(h.root);
+    fielders.clear();
+    upgradeBat(bat.group);
+  });
 
   // Ball, shadow, trail, markers
   const ballMat = new THREE.MeshStandardMaterial({ color: "#b3171d", roughness: 0.35, emissive: new THREE.Color("#000000") });
@@ -131,6 +184,63 @@ export function createRenderer3D(canvas: HTMLCanvasElement, getView: () => View3
   aim.rotation.x = -Math.PI / 2;
   dyn.add(aim);
 
+  // ---- fireworks: a few bursts over the stands after a six ----
+  const FW_N = 900;
+  const fwPos = new Float32Array(FW_N * 3);
+  const fwCol = new Float32Array(FW_N * 3);
+  const fwGeo = new THREE.BufferGeometry();
+  fwGeo.setAttribute("position", new THREE.BufferAttribute(fwPos, 3));
+  fwGeo.setAttribute("color", new THREE.BufferAttribute(fwCol, 3));
+  const fw = new THREE.Points(
+    fwGeo,
+    new THREE.PointsMaterial({ size: 2.2, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }),
+  );
+  fw.frustumCulled = false;
+  fw.visible = false;
+  scene3.add(fw);
+  const FW_COLORS = ["#f5c542", "#ff5a5a", "#4dd2ff", "#ffffff", "#7dff8a", "#ff8af0"].map((c) => new THREE.Color(c));
+  // burst centres, directions and colours are fixed per particle; only time moves them
+  const fwSeed = Array.from({ length: FW_N }, (_, i) => {
+    const b = Math.floor(i / 75);
+    const u = Math.random() * 2 - 1;
+    const a = Math.random() * Math.PI * 2;
+    const r = Math.sqrt(1 - u * u);
+    return { b, dx: r * Math.cos(a), dy: u, dz: r * Math.sin(a), sp: 14 + Math.random() * 8, c: FW_COLORS[(b * 7 + (i % 3)) % FW_COLORS.length] };
+  });
+  let fwStart = -1;
+  const updateFireworks = (start: number, now: number) => {
+    if (start !== fwStart && start > 0) fwStart = start;
+    const t = (now - fwStart) / 1000;
+    if (fwStart < 0 || t < 0 || t > 3.6) {
+      fw.visible = false;
+      return;
+    }
+    fw.visible = true;
+    for (let i = 0; i < FW_N; i++) {
+      const p = fwSeed[i];
+      const delay = (p.b % 6) * 0.35;
+      const lt = t - delay;
+      const ang = p.b * 2.39996;
+      const cx = Math.cos(ang) * 70;
+      const cz = PITCH_MID + Math.sin(ang) * 74;
+      const cy = 27 + (p.b % 3) * 5;
+      if (lt < 0 || lt > 2) {
+        fwPos[i * 3 + 1] = -500;
+        continue;
+      }
+      const d = p.sp * (1 - Math.exp(-lt * 2.2));
+      fwPos[i * 3] = cx + p.dx * d;
+      fwPos[i * 3 + 1] = cy + p.dy * d - 4.9 * lt * lt * 0.35;
+      fwPos[i * 3 + 2] = cz + p.dz * d;
+      const fade = Math.max(0, 1 - lt / 2);
+      fwCol[i * 3] = p.c.r * fade;
+      fwCol[i * 3 + 1] = p.c.g * fade;
+      fwCol[i * 3 + 2] = p.c.b * fade;
+    }
+    fwGeo.attributes.position.needsUpdate = true;
+    fwGeo.attributes.color.needsUpdate = true;
+  };
+
   const stumpSolid = mat("#f1e7cf", 0.5);
   const stumpFade = new THREE.MeshStandardMaterial({ color: "#f1e7cf", roughness: 0.5, transparent: true, opacity: 0.28, depthWrite: false });
 
@@ -143,6 +253,7 @@ export function createRenderer3D(canvas: HTMLCanvasElement, getView: () => View3
   let hadBall = false;
   let prevBallDist = 0;
   let tracking = false;
+  let inReplay = false;
   let lastSize = "";
 
   const ensureStadium = (s: SceneState) => {
@@ -425,6 +536,14 @@ export function createRenderer3D(canvas: HTMLCanvasElement, getView: () => View3
           }
         });
         const ex = s.crowdExcitement;
+        stadium.fans.time.value = now / 1000;
+        stadium.fans.excite.value = ex;
+        // a Mexican wave rolls round the ground now and then between balls
+        const cyc = (now / 1000) % 45;
+        const wantWave = ex < 0.1 && cyc > 30 ? Math.min(1, (cyc - 30) / 2, (45 - cyc) / 2) : 0;
+        stadium.fans.wave.value += (wantWave - stadium.fans.wave.value) * Math.min(1, dt * 3);
+        // fireworks over the stands for a six
+        updateFireworks(s.flash && s.flash.text === "SIX" ? s.flash.start : -1, now);
         for (const c of stadium.crowd) c.offset.y = ex > 0.05 ? Math.abs(Math.sin(now * 0.018)) * 0.03 * ex : 0;
       }
 
@@ -481,7 +600,34 @@ export function createRenderer3D(canvas: HTMLCanvasElement, getView: () => View3
       else if (s.batter.kind === "shot" && ballDist > prevBallDist + 0.02 && bp.z < 17 && (now - s.batter.start) > 60) tracking = true;
       prevBallDist = ballDist;
 
-      if (play && bp) {
+      const rp = s.replay;
+      // cut (don't swoop) into and out of a replay
+      if ((rp !== undefined) !== inReplay) {
+        inReplay = rp !== undefined;
+        camReady = false;
+        tracking = false;
+      }
+      if (rp !== undefined) {
+        // action replay: a low TV camera square of the wicket, then it swings round to chase the ball
+        if ((play || tracking) && bp) {
+          wantPos = T(-5.5, -3.2, 1.35);
+          wantLook = bp.clone();
+          wantLook.y = Math.min(wantLook.y, 9);
+          vfov = 38;
+          rate = 5;
+        } else if (aspect < 1) {
+          // upright phones: closer in, so the batter fills the narrow frame
+          wantPos = T(STRIKER.x - 4.6, STRIKER.y + 3.4, 1.35);
+          wantLook = T(STRIKER.x + 0.1, STRIKER.y + 0.5, 1.0);
+          vfov = 34;
+          rate = 4;
+        } else {
+          wantPos = T(-7.2, 5.4, 1.45);
+          wantLook = bp && bp.z < 9 ? bp.clone().lerp(T(0, 0.4, 1.0), 0.5) : T(0, 2.2, 1.0);
+          vfov = 34;
+          rate = 4;
+        }
+      } else if (play && bp) {
         const far = Math.hypot(bp.x, bp.z - 2);
         wantPos = T(bp.x * 0.42, Math.min(bp.z * 0.42 - 15, -6), 17 + far * 0.18);
         wantLook = bp.clone();
@@ -540,7 +686,7 @@ export function createRenderer3D(canvas: HTMLCanvasElement, getView: () => View3
       // ---- overlay ----
       octx.setTransform(dpr, 0, 0, dpr, 0, 0);
       octx.clearRect(0, 0, W, H);
-      if (view === "pov" && !play) {
+      if (view === "pov" && !play && s.replay === undefined) {
         // helmet peak and a soft vignette: you are wearing the lid
         const peak = octx.createLinearGradient(0, 0, 0, H * 0.12);
         peak.addColorStop(0, "rgba(6,10,20,0.55)");
@@ -555,9 +701,12 @@ export function createRenderer3D(canvas: HTMLCanvasElement, getView: () => View3
       }
       if (!display) display = cssFont("--font-display", "Impact, sans-serif");
       drawFlash(octx, W, H, s.flash, now, display);
+      if (s.replay !== undefined) drawReplayFrame(octx, W, H, s.replay, display);
       if (s.flash && (s.flash.text === "SIX" || s.time === "night")) drawSparks(octx, W, H, s.flash, now);
     },
     dispose() {
+      offModels();
+      envTex.dispose();
       stadium?.dispose();
       gl.dispose();
       overlay.remove();
