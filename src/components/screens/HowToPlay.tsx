@@ -46,7 +46,8 @@ export default function HowToPlay({ profile, go, onStart }: ScreenProps) {
               <h3>2. Pick your shot</h3>
               <p>Choose the shot that suits the length and line. The wrong shot gets edged, missed or caught. <b>HIT</b> plays the safest good shot for you, but never goes aerial.</p>
               <h3>3. Time it</h3>
-              <p>Tap as the ball reaches the gold ring in front of the batter. The ring shrinks and glows when it&apos;s time. <b>Perfect</b> timing hits hardest; <b>Early</b> sends it squarer to leg, <b>Late</b> finer on the off side.</p>
+              <p>Watch the <b>timing bar</b> under the pitch: the white ball slides along as the real ball comes at you. Hit when it is in the <b>gold zone</b>. <b>Perfect</b> timing hits hardest; <b>Early</b> sends it squarer to leg, <b>Late</b> finer on the off side.</p>
+              <p>Shots you choose yourself and time well fill the <b>Legend meter</b>. When it&apos;s full, your next good-or-better shot becomes a perfect <b>Legend shot</b>. Edges and wickets drain it, and the SAFE button never fills it.</p>
             </div>
             <div className={`${styles.panel} ${styles.shotTable}`}>
               <h3>Shot guide</h3>
@@ -115,10 +116,11 @@ export default function HowToPlay({ profile, go, onStart }: ScreenProps) {
               <ul className={styles.keys}>
                 <li><kbd>↑</kbd> Straight, <kbd>←</kbd> Leg side, <kbd>→</kbd> Off side, <kbd>↓</kbd> Block (or <kbd>W</kbd> <kbd>A</kbd> <kbd>D</kbd> <kbd>S</kbd>). The game plays the right shot for the ball.</li>
                 <li><kbd>Shift</kbd> + arrow: loft it in the air, for six. Tap <kbd>Shift</kbd> or <kbd>L</kbd> on its own to switch Loft on for the next ball.</li>
-                <li><kbd>Space</kbd> Auto shot (best for the ball)</li>
+                <li><kbd>Space</kbd> SAFE shot: the game picks a grounded shot for you, with no timing help and no Legend meter</li>
                 <li>Pro shots: <kbd>1</kbd>–<kbd>9</kbd> pick any shot by name: <kbd>7</kbd> Flick, <kbd>8</kbd> Loft, <kbd>9</kbd> Cover, <kbd>4</kbd> Pull/Hook, <kbd>5</kbd> Drive, <kbd>6</kbd> Cut, <kbd>1</kbd> Sweep, <kbd>2</kbd> Block, <kbd>3</kbd> Reverse sweep</li>
                 <li>Bowling: arrows move your aim, <kbd>Space</kbd> bowls</li>
                 <li><kbd>C</kbd> Change camera</li>
+                <li><kbd>G</kbd> Open the AI Dugout: see what the Captain, Commentator and Coach agents are doing</li>
                 <li><kbd>R</kbd> Safe / Aggressive running</li>
                 <li><kbd>P</kbd> or <kbd>Esc</kbd> Pause</li>
                 <li><kbd>M</kbd> Mute</li>

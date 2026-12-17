@@ -7,6 +7,7 @@ import { levelInfo } from "@/lib/game/progress";
 import type { Innings, Match } from "@/lib/game/types";
 import { Icon, Screen, Stars, econ, sr, useCountUp } from "./common";
 import type { ResultProps } from "./types";
+import type { TraceStep } from "@/lib/ai/agentTypes";
 import styles from "./screens.module.css";
 
 function Scorecard({ match, inn }: { match: Match; inn: Innings }) {
@@ -154,6 +155,94 @@ function RewardPanel({ reward }: Pick<ResultProps, "reward">) {
   );
 }
 
+interface CoachReport {
+  grade: string;
+  headline: string;
+  strengths: string[];
+  tips: { focus: string; tip: string }[];
+  drill: string;
+}
+
+/** Coach agent: reviews the player's batting with tools and writes a report card. */
+function CoachCard({ match }: { match: Match }) {
+  const [data, setData] = useState<{ source: "claude" | "rules"; report: CoachReport; trace: TraceStep[]; ms: number } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [showSteps, setShowSteps] = useState(false);
+  const humanTeam = match.config.control.findIndex((c) => c.who === "human");
+  const inns = match.innings.filter((i) => i.team === humanTeam);
+  const history = inns.flatMap((i) => [...i.overs.flat(), ...i.thisOver]);
+  const runs = inns.reduce((a, i) => a + i.runs, 0);
+  const wkts = inns.reduce((a, i) => a + i.wickets, 0);
+  const balls = inns.reduce((a, i) => a + i.balls, 0);
+  const summary = `${runs}/${wkts} in ${oversText(balls)} overs${match.result ? `, ${match.result.text}` : ""}`.slice(0, 120);
+
+  useEffect(() => {
+    if (!history.length) return;
+    let live = true;
+    fetch("/api/agents/coach", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ history: history.slice(-160), summary }),
+    })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((d) => live && setData(d))
+      .catch(() => live && setFailed(true));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (!history.length || failed) return null;
+  return (
+    <section className={styles.coachCard} aria-live="polite">
+      <div className={styles.coachHead}>
+        <span className={styles.kicker}>Coach agent</span>
+        {data ? <span className={`${styles.coachSource} ${data.source === "claude" ? styles.coachSourceAi : ""}`}>{data.source === "claude" ? "Claude" : "Rules"}</span> : null}
+      </div>
+      {!data ? (
+        <p className={styles.coachWait}>Reviewing your innings…</p>
+      ) : (
+        <>
+          <div className={styles.coachTop}>
+            <span className={styles.coachGrade}>{data.report.grade}</span>
+            <p className={styles.coachHeadline}>{data.report.headline}</p>
+          </div>
+          {data.report.strengths.length ? (
+            <ul className={styles.coachGood}>
+              {data.report.strengths.map((s, i) => (
+                <li key={i}>{s}</li>
+              ))}
+            </ul>
+          ) : null}
+          <ol className={styles.coachTips}>
+            {data.report.tips.map((t, i) => (
+              <li key={i}>
+                <b>{t.focus}</b> {t.tip}
+              </li>
+            ))}
+          </ol>
+          <p className={styles.coachDrill}>
+            <b>Drill</b> {data.report.drill}
+          </p>
+          <button className={styles.coachSteps} onClick={() => setShowSteps((v) => !v)} aria-expanded={showSteps}>
+            {showSteps ? "Hide" : "Show"} how the agent worked ({data.trace.length} steps)
+          </button>
+          {showSteps ? (
+            <ol className={styles.coachTrace}>
+              {data.trace.map((s, i) => (
+                <li key={i}>
+                  <code>{s.kind === "tool" ? `${s.name}()` : s.name}</code> {s.detail}
+                </li>
+              ))}
+            </ol>
+          ) : null}
+        </>
+      )}
+    </section>
+  );
+}
+
 export default function ResultScreen({ match, summary, reward, onReplay, onNext, nextLabel, go }: ResultProps) {
   const res = match.result;
   const won = summary.won === true;
@@ -193,6 +282,7 @@ export default function ResultScreen({ match, summary, reward, onReplay, onNext,
             ))}
           </div>
           <div className={styles.resultSide}>
+            {!twoP ? <CoachCard match={match} /> : null}
             <RewardPanel reward={reward} />
             <div className={styles.resultActions}>
               {onNext ? (

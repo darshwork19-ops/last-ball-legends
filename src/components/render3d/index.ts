@@ -11,7 +11,7 @@ import type { Renderer } from "../render";
 import { Human, bowling, handsUp, makeBat, mat, running, standing, umpireSignal, type J, type Joints } from "./people";
 import { buildStadium, PITCH_MID, type Stadium } from "./stadium";
 
-export type View3D = "pov" | "bowler" | "tv";
+export type View3D = "pov" | "bowler" | "tv" | "behind";
 
 type V3 = [number, number, number]; // game coords x, y, z
 interface KF {
@@ -488,6 +488,13 @@ export function createRenderer3D(canvas: HTMLCanvasElement, getView: () => View3
         wantLook.y = Math.min(wantLook.y, 6);
         vfov = 46;
         rate = 3.2;
+      } else if (view === "behind") {
+        // broadcast batting camera: behind and above the batter, the whole pitch and bowler in view
+        wantPos = T(0.85, -7.4, 3.7);
+        // upright phones: aim nearer the batter so they sit above the controls
+        wantLook = tracking && bp ? bp.clone() : aspect < 1 ? T(0, 4.2, -0.6) : T(0, 8.6, 0.2);
+        vfov = 33;
+        rate = tracking ? 6 : 8;
       } else if (view === "pov") {
         const lean = foot * 0.18;
         wantPos = T(0.18, -1.25 + lean, 1.72 - Math.abs(foot) * 0.06);

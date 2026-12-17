@@ -429,6 +429,7 @@
   min-height: 100%;
   display: grid;
   grid-template-rows: auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   max-width: 1280px;
   margin: 0 auto;
@@ -2405,4 +2406,140 @@
 
 .feedbackBtn {
   color: var(--gold);
+}
+
+/* ---------- Coach agent report card (result screen) ---------- */
+
+.coachCard {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(62, 207, 142, 0.35);
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: grid;
+  gap: 8px;
+  font-size: 0.88rem;
+}
+
+.coachHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.coachSource {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.coachSourceAi {
+  background: rgba(245, 197, 66, 0.18);
+  color: #f5c542;
+}
+
+.coachWait {
+  margin: 0;
+  opacity: 0.75;
+}
+
+.coachTop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.coachGrade {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  font-size: 1.3rem;
+  font-weight: 900;
+  background: #3ecf8e;
+  color: #06140d;
+}
+
+.coachHeadline {
+  margin: 0;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.coachGood,
+.coachTips,
+.coachTrace {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+
+.coachGood li::marker {
+  color: #3ecf8e;
+}
+
+.coachTips b,
+.coachDrill b {
+  color: #f5c542;
+  margin-right: 4px;
+}
+
+.coachDrill {
+  margin: 0;
+}
+
+.coachSteps {
+  justify-self: start;
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  color: #93a0bd;
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.78rem;
+}
+
+.coachTrace {
+  font-size: 0.76rem;
+  color: #c9d2e6;
+}
+
+.coachTrace code {
+  color: #f5c542;
+}
+
+/* phones: the menu header must fit 320-400px wide screens */
+.menuHeader > * {
+  min-width: 0;
+}
+
+.profileChip {
+  min-width: 0;
+  overflow: hidden;
+}
+
+@media (max-width: 420px) {
+  .menuHeader {
+    gap: 8px;
+  }
+  .profileChip {
+    padding-right: 10px;
+  }
+}
+
+/* phones: segmented choices wrap to two per row instead of hiding off-screen */
+@media (max-width: 480px) {
+  .seg {
+    flex-wrap: wrap;
+  }
+  .segBtn {
+    flex: 1 1 calc(50% - 6px);
+  }
 }

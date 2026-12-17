@@ -523,7 +523,7 @@
   }
   .speed {
     top: auto;
-    bottom: 312px;
+    bottom: 392px;
   }
   .pitchMap,
   .tracking {
@@ -542,7 +542,7 @@
   }
   .timing {
     bottom: auto;
-    top: 56%;
+    top: 42%;
   }
 }
 @media (max-height: 460px) and (orientation: landscape) {

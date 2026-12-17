@@ -1,0 +1,204 @@
+/* AI Dugout: live agent feed beside the match */
+
+.dugout {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 64px);
+  right: max(10px, env(safe-area-inset-right));
+  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 196px);
+  width: min(330px, 34vw);
+  display: flex;
+  flex-direction: column;
+  background: rgba(8, 13, 28, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  color: #e9eefb;
+  z-index: 20;
+  overflow: hidden;
+  backdrop-filter: blur(6px);
+  font-size: 0.8rem;
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 10px 12px 6px;
+}
+
+.kicker {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #f5c542;
+}
+
+.status {
+  margin: 2px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #b8c3dc;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #8a93a8;
+}
+
+.dotOn {
+  background: #3ecf8e;
+  box-shadow: 0 0 8px #3ecf8e;
+}
+
+.close {
+  background: none;
+  border: 0;
+  color: #b8c3dc;
+  font-size: 1rem;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.close:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.roster {
+  list-style: none;
+  margin: 0;
+  padding: 0 12px 8px;
+  display: grid;
+  gap: 2px;
+  color: #93a0bd;
+  font-size: 0.72rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.roster b {
+  color: #e9eefb;
+}
+
+.feed {
+  list-style: none;
+  margin: 0;
+  padding: 8px;
+  overflow-y: auto;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.empty {
+  color: #93a0bd;
+  padding: 6px 4px;
+}
+
+.entry {
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
+.entryHead {
+  all: unset;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  cursor: pointer;
+}
+
+.agent {
+  font-weight: 800;
+}
+
+.entry[data-agent="Captain"] .agent {
+  color: #ff8a65;
+}
+
+.entry[data-agent="Commentator"] .agent {
+  color: #4dd2ff;
+}
+
+.entry[data-agent="Coach"] .agent {
+  color: #3ecf8e;
+}
+
+.source {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #b8c3dc;
+}
+
+.sourceAi {
+  background: rgba(245, 197, 66, 0.18);
+  color: #f5c542;
+}
+
+.when {
+  margin-left: auto;
+  color: #93a0bd;
+  font-size: 0.7rem;
+}
+
+.title {
+  margin: 4px 0 0;
+  line-height: 1.35;
+}
+
+.steps {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 6px 0 0;
+  border-top: 1px dashed rgba(255, 255, 255, 0.1);
+  display: grid;
+  gap: 4px;
+}
+
+.steps li {
+  display: grid;
+  gap: 1px;
+}
+
+.steps code {
+  font-size: 0.7rem;
+  color: #f5c542;
+}
+
+.steps span {
+  color: #c9d2e6;
+  font-size: 0.74rem;
+}
+
+.step_note code {
+  color: #93a0bd;
+}
+
+.step_answer code {
+  color: #3ecf8e;
+}
+
+.ms {
+  color: #93a0bd;
+  font-size: 0.68rem;
+}
+
+@media (max-width: 760px) {
+  .dugout {
+    top: auto;
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    bottom: max(8px, env(safe-area-inset-bottom));
+    width: auto;
+    max-height: 46vh;
+  }
+}

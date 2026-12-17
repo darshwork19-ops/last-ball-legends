@@ -64,7 +64,8 @@ export default function SettingsScreen({ profile, setProfile, go }: ScreenProps)
               value={s.view}
               onChange={(v) => set({ view: v })}
               options={[
-                { value: "pov", label: "Batter's eye", sub: "3D, from the crease" },
+                { value: "behind", label: "Broadcast", sub: "3D, behind the batter (best)" },
+                { value: "pov", label: "Batter's eye", sub: "3D, through the helmet" },
                 { value: "tv", label: "TV camera", sub: "3D, behind the bowler" },
                 { value: "classic", label: "Classic 2D", sub: "Lightest on old phones" },
               ]}

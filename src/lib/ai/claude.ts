@@ -7,7 +7,7 @@ import type { z } from "zod";
 export const CLAUDE_MODEL = process.env.CLAUDE_MODEL || "claude-opus-5-5";
 
 let client: Anthropic | null = null;
-function getClient(): Anthropic {
+export function getClient(): Anthropic {
   client ??= new Anthropic({ maxRetries: 0 });
   return client;
 }

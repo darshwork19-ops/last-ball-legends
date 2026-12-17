@@ -672,7 +672,7 @@
   }
   .commentary {
     top: auto;
-    bottom: 290px;
+    bottom: 362px;
     max-width: 90vw;
   }
   .batPad {
@@ -725,7 +725,7 @@
   .tutorial,
   .netsCard {
     top: auto;
-    bottom: 300px;
+    bottom: 362px;
     left: 10px;
     right: 10px;
     width: auto;
@@ -1029,5 +1029,191 @@
   .arrowPad {
     grid-template-columns: repeat(3, 64px);
     grid-template-rows: 50px 50px 40px;
+  }
+}
+
+/* ---------- approach bar: ball-to-bat timing for the batter ---------- */
+
+.approach {
+  --pos: 0;
+  --c: 0.82;
+  --p: 0.05;
+  --g: 0.1;
+  position: absolute;
+  left: 50%;
+  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 84px);
+  transform: translateX(-50%);
+  width: min(460px, 46vw);
+  height: 14px;
+  border-radius: 999px;
+  background: rgba(6, 10, 22, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  pointer-events: none;
+  z-index: 6;
+}
+
+.approachGood,
+.approachPerfect {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  border-radius: 999px;
+}
+
+.approachGood {
+  left: calc((var(--c) - var(--g)) * 100%);
+  width: calc(var(--g) * 200%);
+  background: rgba(62, 207, 142, 0.45);
+}
+
+.approachPerfect {
+  left: calc((var(--c) - var(--p)) * 100%);
+  width: calc(var(--p) * 200%);
+  background: #f5c542;
+  box-shadow: 0 0 10px rgba(245, 197, 66, 0.8);
+}
+
+.approachBall {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--pos) * 100%);
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff 0 18%, #e8e8e8 40%, #b9b9b9);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.5);
+}
+
+.approach[data-live="0"] .approachBall {
+  opacity: 0.35;
+}
+
+.approachLabel {
+  position: absolute;
+  bottom: 100%;
+  left: calc(var(--c) * 100%);
+  transform: translate(-50%, -3px);
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #f5c542;
+  white-space: nowrap;
+}
+
+/* ---------- Legend meter ---------- */
+
+.legend {
+  position: absolute;
+  left: 50%;
+  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 118px);
+  transform: translateX(-50%);
+  width: min(240px, 40vw);
+  height: 20px;
+  border-radius: 999px;
+  background: rgba(6, 10, 22, 0.62);
+  border: 1px solid rgba(245, 197, 66, 0.35);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.legendFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, #b8860b, #f5c542);
+  transition: width 300ms ease;
+}
+
+.legend b {
+  position: relative;
+  font-size: 0.6rem;
+  letter-spacing: 0.12em;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+.legendFull {
+  border-color: #f5c542;
+  box-shadow: 0 0 16px rgba(245, 197, 66, 0.7);
+  animation: legendPulse 900ms ease-in-out infinite alternate;
+}
+
+@keyframes legendPulse {
+  from { box-shadow: 0 0 6px rgba(245, 197, 66, 0.5); }
+  to { box-shadow: 0 0 20px rgba(245, 197, 66, 0.95); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .legendFull { animation: none; }
+}
+
+/* ---------- AI Dugout button ---------- */
+
+.dugoutBtn {
+  gap: 6px;
+}
+
+.dugoutBtnOn {
+  background: rgba(245, 197, 66, 0.2);
+  border-color: rgba(245, 197, 66, 0.6);
+}
+
+.aiDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #8a93a8;
+}
+
+.aiDotOn {
+  background: #3ecf8e;
+  box-shadow: 0 0 6px #3ecf8e;
+}
+
+.dugoutShort {
+  display: none;
+  font-weight: 800;
+}
+
+.dugoutCount {
+  font-size: 0.65rem;
+  background: #f5c542;
+  color: #111;
+  border-radius: 999px;
+  padding: 0 5px;
+  line-height: 1.4;
+}
+
+@media (orientation: portrait) {
+  .dugoutShort {
+    display: inline;
+  }
+}
+
+/* meters: centred over the pitch in landscape, their own row above the controls on upright phones */
+.meters {
+  display: contents;
+}
+
+@media (orientation: portrait) {
+  .batPad {
+    grid-template-areas: "meter meter" "run hit" "pad pad";
+  }
+  .meters {
+    grid-area: meter;
+    display: grid;
+    gap: 14px;
+    padding-top: 12px;
+    justify-items: center;
+  }
+  .meters .legend,
+  .meters .approach {
+    position: relative;
+    left: auto;
+    bottom: auto;
+    transform: none;
+    width: min(100%, 360px);
   }
 }

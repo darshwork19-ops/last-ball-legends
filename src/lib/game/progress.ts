@@ -11,7 +11,7 @@ import type { DifficultyId, Match, MatchSummary, ModeId, RunningMode } from "./t
 // ---------- types ----------
 
 /** pov = 3D from the batter's eyes (behind the bowler's arm when you bowl), tv = 3D broadcast angle, classic = 2D */
-export type ViewMode = "pov" | "tv" | "classic";
+export type ViewMode = "behind" | "pov" | "tv" | "classic";
 
 export interface Settings {
   master: number; // 0-1
@@ -22,7 +22,9 @@ export interface Settings {
   defaultDifficulty: DifficultyId;
   running: RunningMode;
   coach: boolean; // Coach mode: the AI captain suggests a plan when you bowl; you approve, edit or skip it
-  view: ViewMode; // match camera: 3D batter's eye, 3D TV angle, or the classic 2D broadcast
+  view: ViewMode; // match camera: 3D broadcast (behind the batter), batter's eye, TV angle, or classic 2D
+  /** camera settings version; saves from before 2 move to the broadcast camera once */
+  camV?: number;
   reduceMotion: boolean;
 }
 
@@ -124,7 +126,8 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultDifficulty: "amateur",
   running: "safe",
   coach: true,
-  view: "pov",
+  view: "behind",
+  camV: 2,
   reduceMotion: false,
 };
 
@@ -175,7 +178,15 @@ export function loadProfile(): Profile {
         kits: uniq([...base.unlocked.kits, ...(saved.unlocked?.kits ?? [])]),
         bats: uniq([...base.unlocked.bats, ...(saved.unlocked?.bats ?? [])]),
       },
-      settings: { ...DEFAULT_SETTINGS, ...(saved.settings ?? {}) },
+      settings: (() => {
+        const st = { ...DEFAULT_SETTINGS, ...(saved.settings ?? {}) };
+        // testers found the batter's-eye camera hard to play: move older saves to the broadcast camera once
+        if ((saved.settings?.camV ?? 1) < 2) {
+          st.view = st.view === "classic" ? "classic" : "behind";
+          st.camV = 2;
+        }
+        return st;
+      })(),
       // the 4-team cup from before the league can't carry over
       tournament: isCurrent(saved.tournament) ? saved.tournament : null,
       stats: { ...EMPTY_STATS, ...(saved.stats ?? {}), bestBowling: { ...EMPTY_STATS.bestBowling, ...(saved.stats?.bestBowling ?? {}) } },

@@ -8,6 +8,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createRenderer, type Renderer } from "@/components/render";
 import { createRenderer3D } from "@/components/render3d";
+import Dugout from "@/components/match/Dugout";
+import type { AgentName, DugoutEntry, TraceStep } from "@/lib/ai/agentTypes";
 import { rulePlan } from "@/lib/game/aiBowler";
 import { aiAggression, aiBat, arrowFor, arrowShot, bestShot, classifyTiming, contact, idealContact, windows, type ArrowDir } from "@/lib/game/batting";
 import { DELIVERY_NAME, FIELD_NAME, SHOTS_CONFIG, STYLE_DELIVERIES, STYLE_NAME, difficulty, ground } from "@/lib/game/config";
@@ -65,7 +67,7 @@ interface Runtime {
   delivery: Delivery | null;
   releaseAt: number;
   contactT: number;
-  swing: null | { shot: ShotId | null; deltaMs: number | null; at: number; aim?: number };
+  swing: null | { shot: ShotId | null; deltaMs: number | null; at: number; aim?: number; auto?: boolean };
   aiSwing: null | { shot: ShotId | null; deltaMs: number | null };
   outcome: BallOutcome | null;
   applied: ApplyResult | null;
@@ -101,8 +103,8 @@ const KEYPAD: { key: string; shot: ShotId; label: string; dir: number | null }[]
   { key: "3", shot: "reverse", label: "Reverse", dir: 140 },
 ];
 const KEY_SHOT: Record<string, ShotId> = Object.fromEntries(KEYPAD.map((k) => [k.key, k.shot]));
-const VIEW_NAME: Record<ViewMode, string> = { pov: "Batter's eye", tv: "TV camera", classic: "Classic 2D" };
-const NEXT_VIEW: Record<ViewMode, ViewMode> = { pov: "tv", tv: "classic", classic: "pov" };
+const VIEW_NAME: Record<ViewMode, string> = { behind: "Broadcast", pov: "Batter's eye", tv: "TV camera", classic: "Classic 2D" };
+const NEXT_VIEW: Record<ViewMode, ViewMode> = { behind: "pov", pov: "tv", tv: "classic", classic: "behind" };
 const FIELDS: FieldPreset[] = ["attacking", "balanced", "defensive", "legtrap", "spin"];
 
 export interface MatchViewProps {
@@ -123,6 +125,41 @@ interface Toast {
 export default function MatchView({ config, settings, onSettings, onExit, onComplete }: MatchViewProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const meterRef = useRef<HTMLDivElement>(null);
+  // batting: how close the ball is to you, as a bar that fills to the gold "hit now" zone
+  const approachRef = useRef<HTMLDivElement>(null);
+  // Legend meter (0-100): fills with well-timed shots you choose yourself; full = next good hit becomes perfect
+  const legendRef = useRef(0);
+  const [legend, setLegend] = useState(0);
+
+  // ---------- AI agents (Captain, Commentator) and the AI Dugout that shows their work ----------
+  const [dugout, setDugout] = useState<DugoutEntry[]>([]);
+  const [dugoutOpen, setDugoutOpen] = useState(false);
+  const [claudeOn, setClaudeOn] = useState<boolean | null>(null);
+  const claudeOnRef = useRef(false);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/agents/status")
+      .then((r) => r.json())
+      .then((d: { claude: boolean }) => {
+        if (!live) return;
+        claudeOnRef.current = d.claude;
+        setClaudeOn(d.claude);
+      })
+      .catch(() => live && setClaudeOn(false));
+    return () => {
+      live = false;
+    };
+  }, []);
+  const dugoutId = useRef(0);
+  const overPlanRef = useRef<{ key: string; source: "claude" | "rules"; strategy: string; balls: BowlPlan[] } | null>(null);
+  const overReqRef = useRef("");
+  /** the agent plan behind the ball now in play, revealed in the Dugout once it has been bowled */
+  const agentBallRef = useRef<{ plan: BowlPlan; n: number; source: "claude" | "rules" } | null>(null);
+  const addDugout = (agent: AgentName, source: "claude" | "rules", title: string, steps: TraceStep[], ms?: number) => {
+    const i = matchRef.current ? currentInnings(matchRef.current) : null;
+    const when = i ? `Over ${Math.floor(i.balls / 6) + 1}` : "";
+    setDugout((d) => [{ id: ++dugoutId.current, agent, source, when, title, steps, ms }, ...d].slice(0, 40));
+  };
   const rendererRef = useRef<Renderer | null>(null);
   const matchRef = useRef<Match | null>(null);
   if (!matchRef.current) matchRef.current = createMatch(config);
@@ -299,12 +336,53 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
     return { ...rulePlan(sit, Math.random), source: "rules", tipsUsed: [], pressure: 1 };
   };
 
+  const overKey = () => `${m().innings.length}-${Math.floor(inn().balls / 6)}`;
+
+  /** Captain agent: at the top of each AI over, plan the whole over in the background (Claude + tools, or rules). */
+  const fetchOverPlan = async (style: BowlStyle) => {
+    const key = overKey();
+    if (overReqRef.current === key) return;
+    overReqRef.current = key;
+    const i = inn();
+    const n = 6 - (i.balls % 6);
+    try {
+      const res = await fetch("/api/agents/captain", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...situation(style), difficulty: config.difficulty, score: `${i.runs}/${i.wickets} in ${oversText(i.balls)} overs`, ballsInOver: n }),
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as { source: "claude" | "rules"; strategy: string; balls: BowlPlan[]; trace: TraceStep[]; ms: number };
+      if (overKey() !== key) return; // the over finished before the plan arrived
+      // pad so index = ball of the over (balls already bowled this over keep their own plan)
+      const offset = 6 - n;
+      overPlanRef.current = { key, source: data.source, strategy: data.strategy, balls: [...Array<BowlPlan>(offset).fill(data.balls[0]), ...data.balls] };
+      addDugout("Captain", data.source, `Over plan: ${data.strategy}`, data.trace, data.ms);
+    } catch {
+      /* the per-ball captain keeps bowling */
+    }
+  };
+
   const startAiDelivery = async () => {
     const R = rt.current;
     if (R.planPending) return;
     R.planPending = true;
     setPhase("plan");
-    let plan: BowlPlan = await requestPlan(R.style, Boolean(config.captainAI) && !practice && !tutorial);
+    const agentsOn = Boolean(config.captainAI) && !practice && !tutorial;
+    agentBallRef.current = null;
+    let plan: BowlPlan | null = null;
+    if (agentsOn) {
+      const op = overPlanRef.current;
+      const idx = inn().balls % 6;
+      const ball = op && op.key === overKey() ? op.balls[idx] : undefined;
+      if (op && ball && STYLE_DELIVERIES[R.style].includes(ball.type)) {
+        plan = { ...ball, commentary: pickOne(BUILD_UP) };
+        agentBallRef.current = { plan: ball, n: idx + 1, source: op.source };
+      } else {
+        void fetchOverPlan(R.style);
+      }
+    }
+    plan ??= await requestPlan(R.style, agentsOn);
     if (config.preset?.field) plan = { ...plan, field: config.preset.field };
     R.plan = plan;
     R.fielders = fieldFor(plan.field, R.style, diff, g.boundary);
@@ -409,8 +487,8 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
     let s = shot ?? bestShot(R.delivery);
     // one key for the leg-side cross-bat shot: hook the bouncers, pull the rest
     if (s === "pull" && R.delivery.lengthCat === "bouncer") s = "hook";
-    R.swing = { shot: s, deltaMs, at: R.clock, aim };
-    R.batter = { kind: "shot", shot: s, start: R.clock, timing: classifyTiming(deltaMs, bdiff) };
+    R.swing = { shot: s, deltaMs, at: R.clock, aim, auto: shot === null };
+    R.batter = { kind: "shot", shot: s, start: R.clock, timing: classifyTiming(deltaMs, shot === null ? diff : bdiff) };
     setLoft(false);
   };
 
@@ -430,7 +508,18 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
     const d = R.delivery;
     const human = humanBatting();
     const sw = human ? R.swing : R.aiSwing;
-    const k = contact(d, sw?.shot ?? null, sw?.deltaMs ?? null, { diff: human ? bdiff : diff, batSkill: battingTeam(m()).players[i.batters[i.striker].idx]?.bat ?? 70, r: Math.random, aim: human ? (R.swing?.aim ?? 0) : 0 });
+    const auto = !!(human && R.swing?.auto);
+    let swingDelta = sw?.deltaMs ?? null;
+    // Legend shot: a full Legend meter turns any good-or-better chosen shot into a perfect one
+    let legendShot = false;
+    if (human && !auto && legendRef.current >= 100 && swingDelta !== null && sw?.shot && sw.shot !== "defend") {
+      const t0 = classifyTiming(swingDelta, bdiff);
+      if (t0 === "perfect" || t0 === "good") {
+        swingDelta = 0;
+        legendShot = true;
+      }
+    }
+    const k = contact(d, sw?.shot ?? null, swingDelta, { diff: human && !auto ? bdiff : diff, batSkill: battingTeam(m()).players[i.batters[i.striker].idx]?.bat ?? 70, r: Math.random, aim: human ? (R.swing?.aim ?? 0) : 0 });
     if (!human && sw?.shot) R.batter = { kind: "shot", shot: sw.shot, start: R.clock, timing: k.timing };
     const aggression = human ? 0 : aiAggression({ ballsLeft: ballsLeft(m()), runsNeeded: runsNeeded(m()), wicketsLeft: wicketsLeft(m()), overs: config.overs, ballsBowled: i.balls });
     const o = resolveBall({
@@ -450,7 +539,19 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
     if (k.kind === "middle") sfx.bat(k.timing === "perfect" ? "perfect" : "good");
     else if (k.kind === "edge") sfx.bat("edge");
     else if (k.kind === "defended") sfx.bat("defend");
-    if (human && sw?.shot && k.timing) setTimingChip({ timing: k.timing, ms: Math.round(k.deltaMs), key: Date.now() });
+    if (human && sw?.shot && k.timing) setTimingChip({ timing: k.timing, ms: Math.round(sw.deltaMs ?? k.deltaMs), key: Date.now() });
+    if (human) {
+      // Legend meter: rewards choosing your own shot and timing it; AUTO and mistakes don't fill it
+      let lv = legendRef.current;
+      if (legendShot) {
+        lv = 0;
+        R.flash = { text: "LEGEND SHOT", color: "#f5c542", start: R.clock };
+        sfx.bat("perfect");
+      } else if (!sw?.shot || k.kind === "miss" || k.kind === "edge" || o.wicket) lv = Math.max(0, lv - 50);
+      else if (!auto && sw.shot !== "defend") lv = Math.min(100, lv + (k.timing === "perfect" ? 34 : k.timing === "good" ? 20 : 0));
+      legendRef.current = lv;
+      setLegend(lv);
+    }
     if (o.wicket?.kind === "bowled") {
       R.stumps = { end: "striker", start: R.clock };
       sfx.stumps();
@@ -471,6 +572,37 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
     const batKit = config.teams[before.team];
     const res = applyOutcome(m(), o);
     R.applied = res;
+    // AI Dugout: reveal the Captain's plan for the ball just bowled (never before, so it can't give the ball away)
+    const ab = agentBallRef.current;
+    if (ab) {
+      agentBallRef.current = null;
+      const p = ab.plan;
+      addDugout("Captain", ab.source, `Ball ${ab.n}: ${DELIVERY_NAME[p.type]}, ${p.length} on ${p.line} (${FIELD_NAME[p.field]} field) → ${o.wicket ? "WICKET" : `${o.batRuns} run${o.batRuns === 1 ? "" : "s"}`}`, p.reason ? [{ kind: "answer", name: "why", detail: p.reason }] : []);
+    }
+    // Commentator agent: Claude calls the big moments when it's switched on
+    if (claudeOnRef.current && !practice && !tutorial && (o.wicket || o.batRuns >= 4)) {
+      const after = inn();
+      const ev = o.wicket ? `WICKET: ${outCard?.name ?? strikerCard.name} out ${o.wicket.kind}. ${o.text}` : `${o.batRuns === 6 ? "SIX" : "FOUR"}: ${o.text}`;
+      const sent = Date.now();
+      void fetch("/api/agents/commentary", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          event: ev.slice(0, 200),
+          batter: strikerCard.name,
+          bowler: before.bowlers[before.bowler]?.name ?? "the bowler",
+          score: `${after.runs}/${after.wickets} after ${oversText(after.balls)} overs`,
+          situation: after.target ? `Chasing ${after.target}: ${Math.max(0, after.target - after.runs)} more needed.` : `First innings.`,
+        }),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d: { source: "claude" | "rules"; line: string | null; ms: number } | null) => {
+          if (!d?.line) return;
+          if (Date.now() - sent < 6000) setCommentary(d.line);
+          addDugout("Commentator", d.source, d.line, [{ kind: "note", name: "moment", detail: ev.slice(0, 120) }], d.ms);
+        })
+        .catch(() => {});
+    }
     // Effects
     const reduce = settingsRef.current.reduceMotion;
     if (o.wicket) {
@@ -641,7 +773,8 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
         r = createRenderer3D(canvas, () => {
           const v = settingsRef.current.view;
           if (v === "tv") return "tv";
-          return humanBatting() ? "pov" : "bowler";
+          if (!humanBatting()) return "bowler";
+          return v === "pov" ? "pov" : "behind";
         });
       } catch {
         r = null;
@@ -719,6 +852,10 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
         break;
       case "runup": {
         const dur = RUNUP_MS[R.style];
+        if (approachRef.current) {
+          approachRef.current.style.setProperty("--pos", "0");
+          approachRef.current.dataset.live = "0";
+        }
         if (meterRef.current && R.meterAt !== null) {
           const v = R.accuracy === null ? meterValue(R.clock - R.meterAt) : null;
           if (v !== null) meterRef.current.style.left = `${v * 100}%`;
@@ -734,6 +871,15 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
         if (R.trail.length > 10) R.trail.shift();
         if (!R.resolved) {
           const w = windows(bdiff);
+          const bar = approachRef.current;
+          if (bar && humanBatting()) {
+            const S = R.contactT + w.late / 1000;
+            bar.style.setProperty("--pos", String(Math.min(1, Math.max(0, tGame / S))));
+            bar.style.setProperty("--c", String(R.contactT / S));
+            bar.style.setProperty("--p", String(w.perfect / 1000 / S));
+            bar.style.setProperty("--g", String(w.good / 1000 / S));
+            bar.dataset.live = "1";
+          }
           if (humanBatting()) {
             // An early swing resolves as the ball arrives; a late one resolves at once
             if (R.swing && tGame >= R.contactT - 0.01) resolve();
@@ -862,7 +1008,7 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
   };
 
   const cycleView = () => {
-    const next = NEXT_VIEW[settingsRef.current.view] ?? "pov";
+    const next = NEXT_VIEW[settingsRef.current.view] ?? "behind";
     onSettings({ view: next });
   };
 
@@ -894,6 +1040,7 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
       if (pausedRef.current) return;
       if (e.key === "r" || e.key === "R") toggleRunning();
       if (e.key === "c" || e.key === "C") cycleView();
+      if (e.key === "g" || e.key === "G") setDugoutOpen((v) => !v);
       if (humanBatting()) {
         const ARROWS: Record<string, ArrowDir> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", a: "left", d: "right", w: "up", s: "down", A: "left", D: "right", W: "up", S: "down" };
         const dir = ARROWS[e.key];
@@ -1022,8 +1169,16 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
 
       {/* Top-right controls */}
       <div className={styles.topRight}>
-        <button className={`${styles.chip} ${styles.chipSm} ${styles.viewBtn}`} onClick={cycleView} aria-label={`Camera: ${VIEW_NAME[settings.view] ?? "Batter's eye"}. Change camera (C)`}>
-          <IconCam /> <span className={styles.viewName}>{VIEW_NAME[settings.view] ?? "Batter's eye"}</span>
+        {!practice && !tutorial && (
+          <button className={`${styles.chip} ${styles.chipSm} ${styles.dugoutBtn} ${dugoutOpen ? styles.dugoutBtnOn : ""}`} onClick={() => setDugoutOpen((v) => !v)} aria-pressed={dugoutOpen} aria-label="AI Dugout: see what the AI agents are doing (G)">
+            <span className={`${styles.aiDot} ${claudeOn ? styles.aiDotOn : ""}`} aria-hidden />
+            <span className={styles.viewName}>AI Dugout</span>
+            <span className={styles.dugoutShort}>AI</span>
+            {dugout.length ? <b className={styles.dugoutCount}>{dugout.length}</b> : null}
+          </button>
+        )}
+        <button className={`${styles.chip} ${styles.chipSm} ${styles.viewBtn}`} onClick={cycleView} aria-label={`Camera: ${VIEW_NAME[settings.view] ?? "Broadcast"}. Change camera (C)`}>
+          <IconCam /> <span className={styles.viewName}>{VIEW_NAME[settings.view] ?? "Broadcast"}</span>
         </button>
         <button className={styles.iconBtn} aria-label={settings.muted ? "Unmute" : "Mute"} onClick={() => onSettings({ muted: !settings.muted })}>
           {settings.muted ? <IconMute /> : <IconSound />}
@@ -1061,11 +1216,27 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
         </div>
       )}
 
+      <Dugout entries={dugout} claude={claudeOn} open={dugoutOpen} onClose={() => setDugoutOpen(false)} />
+
       {tutorial && <TutorialTip step={tutStep} />}
 
       {/* Batting controls */}
       {batting && phase !== "end" && phase !== "break" && (
         <div className={styles.batPad}>
+          <div className={styles.meters}>
+            <div className={`${styles.legend} ${legend >= 100 ? styles.legendFull : ""}`} aria-label={`Legend meter ${legend} percent`}>
+              <span className={styles.legendFill} style={{ width: `${legend}%` }} />
+              <b>{legend >= 100 ? "LEGEND SHOT READY" : "LEGEND METER"}</b>
+            </div>
+            {diff.ring !== "none" && (
+              <div ref={approachRef} className={styles.approach} aria-hidden>
+                <span className={styles.approachGood} />
+                <span className={styles.approachPerfect} />
+                <span className={styles.approachBall} />
+                <small className={styles.approachLabel}>HIT IN THE GOLD</small>
+              </div>
+            )}
+          </div>
           <ArrowPad loft={loft} onLoft={() => setLoft(!loftRef.current)} hint={hint ? arrowFor(hint) : null} onArrow={(dir) => arrowSwing(dir, loftRef.current)} />
           <button
             className={styles.hitBtn}
@@ -1075,8 +1246,8 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
             }}
           >
             <span className={styles.hitRing} aria-hidden />
-            AUTO
-            <small>best shot · Space</small>
+            SAFE
+            <small>auto shot, no bonus · Space</small>
           </button>
           <button className={`${styles.runBtn} ${running === "aggressive" ? styles.runAgg : ""}`} onClick={toggleRunning}>
             Running: <b>{running === "safe" ? "Safe" : "Aggressive"}</b> <small>R</small>
@@ -1348,6 +1519,13 @@ const LINE_AIM: Record<string, number> = { wide: -0.7, off: -0.3, stumps: 0, leg
 const LENGTH_AIM: Record<string, number> = { yorker: 0.8, full: 2.6, good: 5.2, short: 8.2, bouncer: 10.4 };
 const LENGTH_WORD: Record<string, string> = { yorker: "yorker length", full: "full", good: "good length", short: "short", bouncer: "bouncer" };
 const LINE_WORD: Record<string, string> = { wide: "wide of off", off: "off stump", stumps: "at the stumps", leg: "on the pads" };
+
+const BUILD_UP = [
+  "Runs in, the field set exactly as the captain wants…",
+  "The captain has a plan for this over. Here it comes…",
+  "Fielders walking in as the bowler charges in…",
+  "A quick word with the captain, and away we go…",
+];
 
 const DISMISSAL_WORD: Record<string, string> = { bowled: "bowled", caught: "caught", lbw: "lbw", runout: "run out", stumped: "stumped" };
 
