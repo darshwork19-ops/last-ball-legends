@@ -57,7 +57,7 @@ export function schemaFor(style: BowlStyle) {
   };
 }
 
-export const CAPTAIN_SYSTEM = `You are the AI captain of the fielding side in "Last Ball Legends", a broadcast-style cricket game.
+export const CAPTAIN_SYSTEM = `You are the AI captain of the fielding side in "Find the Fixer", a cricket mystery game.
 The human is batting; you choose each delivery and the field to get them out or stop the runs.
 Fields: attacking (slips, catchers in), balanced, defensive (boundary riders), legtrap (for the short ball), spin (bat-pad catchers).
 Rules of thumb: attack the batter's weaknesses, avoid repeating a ball that just went for 4 or 6, vary pace when they are set,

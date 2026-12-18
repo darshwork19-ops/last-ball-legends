@@ -1231,3 +1231,24 @@
   visibility: hidden;
   pointer-events: none;
 }
+
+/* Phones held sideways: keep the timing bar and Legend meter clear of the shot pad on the right */
+@media (max-height: 520px) and (orientation: landscape) {
+  .approach,
+  .legend {
+    left: calc(50% - 64px);
+  }
+  .approach {
+    width: min(400px, 40vw);
+  }
+}
+
+/* Phones held sideways: short button labels so the top-right controls don't cover the scorebar */
+@media (max-height: 520px) and (orientation: landscape) {
+  .topRight .viewName {
+    display: none;
+  }
+  .topRight .dugoutShort {
+    display: inline;
+  }
+}

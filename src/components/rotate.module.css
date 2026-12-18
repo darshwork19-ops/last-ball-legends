@@ -1,0 +1,133 @@
+.wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(4, 6, 12, 0.82);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: fade 0.3s ease both;
+}
+.card {
+  width: min(340px, 100%);
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 26px 22px 20px;
+  border-radius: 20px;
+  background: #101626;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #f4f6fb;
+  text-align: center;
+  font-family: var(--font-body), system-ui, sans-serif;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.6);
+}
+.card h2 {
+  margin: 10px 0 0;
+  font: 400 22px/1.1 var(--font-display), sans-serif;
+  letter-spacing: 0.01em;
+}
+.card p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: #b7c1d6;
+}
+.phone {
+  position: relative;
+  width: 44px;
+  height: 76px;
+  border: 3px solid #f5c542;
+  border-radius: 10px;
+  animation: turn 2.4s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+}
+.screen {
+  position: absolute;
+  inset: 6px 4px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #2b7a3d, #1d5a2c);
+}
+.btn {
+  margin-top: 8px;
+  min-height: 46px;
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: transparent;
+  color: #f4f6fb;
+  font: 600 15px/1 var(--font-body), sans-serif;
+  cursor: pointer;
+}
+.btn:active {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+@keyframes turn {
+  0%,
+  25% {
+    transform: rotate(0deg);
+  }
+  55%,
+  85% {
+    transform: rotate(-90deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .phone {
+    animation: none;
+    transform: rotate(-90deg);
+  }
+}
+
+/* in a match: a small banner that doesn't block play */
+.pill {
+  position: fixed;
+  z-index: 200;
+  left: 50%;
+  top: calc(env(safe-area-inset-top) + 182px);
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(245, 197, 66, 0.6);
+  background: rgba(10, 14, 26, 0.92);
+  color: #f4f6fb;
+  font: 600 13px/1 var(--font-body), sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  animation:
+    pillIn 0.4s ease both,
+    pillOut 0.4s ease-in 7s forwards;
+}
+.pillPhone {
+  width: 12px;
+  height: 20px;
+  border: 2px solid #f5c542;
+  border-radius: 3px;
+  animation: turn 2.4s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+}
+@keyframes pillIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+}
+@keyframes pillOut {
+  to {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+}

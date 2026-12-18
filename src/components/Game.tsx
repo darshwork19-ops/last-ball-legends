@@ -3,21 +3,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import MatchView from "@/components/match/MatchView";
-import {
-  CareerScreen,
-  ChallengesScreen,
-  HowToPlay,
-  LockerScreen,
-  MainMenu,
-  PracticeSetup,
-  QuickSetup,
-  ResultScreen,
-  SettingsScreen,
-  TournamentHub,
-  TwoPlayerSetup,
-  type ScreenId,
-  type ScreenProps,
-} from "@/components/screens";
+import RotateHint from "@/components/RotateHint";
+import { HowToPlay, MysteryScreen, MainMenu, ResultScreen, SettingsScreen, type ScreenId, type ScreenProps } from "@/components/screens";
+import { BOSS_LEVEL, caseRecord } from "@/lib/game/mystery";
 import { summaryFor } from "@/lib/game/match";
 import { loadProfile, refreshDaily, saveProfile, settleMatch, type Profile, type Reward, type Settings } from "@/lib/game/progress";
 import { setAudio } from "@/lib/game/sound";
@@ -137,6 +125,8 @@ export default function Game() {
 
   if (playing) {
     return (
+      <>
+      <RotateHint inMatch />
       <MatchView
         key={playing.key}
         config={playing.config}
@@ -148,12 +138,14 @@ export default function Game() {
         }}
         onComplete={onComplete}
       />
+      </>
     );
   }
 
   const props: ScreenProps = { profile, setProfile, go, onStart, arg, onFeedback: () => setFeedback("menu") };
   const overlays = (
     <>
+      <RotateHint />
       {!profile.tester ? <SignInModal profile={profile} setProfile={setProfile} /> : null}
       {feedback && profile.tester ? <FeedbackModal profile={profile} setProfile={setProfile} after={feedback} onClose={() => setFeedback(null)} /> : null}
     </>
@@ -161,12 +153,13 @@ export default function Game() {
 
   if (screen === "result" && finished) {
     const c = finished.match.config;
+    // Find the Fixer: closed the case? On to the next file. Otherwise, try this one again.
+    const lvl = c.mystery?.level ?? 1;
+    const closed = (caseRecord().levels[lvl] ?? 0) > 0;
     const next =
-      c.mode === "tournament"
-        ? { onNext: () => go("tournament"), nextLabel: "Back to the league" }
-        : c.challengeId && c.mode !== "daily"
-          ? { onNext: () => go("challenges"), nextLabel: "More challenges" }
-          : {};
+      closed && lvl < BOSS_LEVEL
+        ? { onNext: () => go("mystery", lvl + 1), nextLabel: lvl + 1 === BOSS_LEVEL ? "Boss case ▶" : "Next case ▶" }
+        : { onNext: () => go("mystery", lvl), nextLabel: closed ? "Case files" : "Retry the case" };
     return (
       <>
       {overlays}
@@ -184,20 +177,8 @@ export default function Game() {
 
   const page = (() => {
   switch (screen) {
-    case "quick":
-      return <QuickSetup {...props} />;
-    case "twoplayer":
-      return <TwoPlayerSetup {...props} />;
-    case "practice":
-      return <PracticeSetup {...props} />;
-    case "challenges":
-      return <ChallengesScreen {...props} />;
-    case "tournament":
-      return <TournamentHub {...props} />;
-    case "career":
-      return <CareerScreen {...props} />;
-    case "locker":
-      return <LockerScreen {...props} />;
+    case "mystery":
+      return <MysteryScreen {...props} />;
     case "settings":
       return <SettingsScreen {...props} />;
     case "howto":

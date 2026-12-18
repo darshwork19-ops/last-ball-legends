@@ -37,7 +37,7 @@ export type TimeOfDay = "day" | "dusk" | "night" | "overcast";
 export type Controller = "human" | "ai";
 export type RunningMode = "safe" | "aggressive";
 export type DismissalKind = "bowled" | "caught" | "lbw" | "stumped" | "runout" | "caughtbehind";
-export type ModeId = "quick" | "tournament" | "challenge" | "practice" | "twoplayer" | "daily" | "tutorial";
+export type ModeId = "quick" | "tournament" | "challenge" | "practice" | "twoplayer" | "daily" | "tutorial" | "lastover" | "mystery";
 
 // ---------- teams & players ----------
 
@@ -238,6 +238,10 @@ export interface MatchConfig {
   captainAI: boolean; // use Claude for the AI bowler
   seed: number;
   challengeId?: string;
+  /** Last Over mode: which level and which rival captain */
+  lastOver?: { level: number; rivalId: string };
+  /** Match Fixed: the cricket mystery (the case comes from the seed) */
+  mystery?: { level: number };
   /** Challenges can start mid-match: preset score / target / balls */
   preset?: { target?: number; runs?: number; wickets?: number; balls?: number; secondInnings?: boolean; bowlerStyle?: BowlStyle; field?: FieldPreset };
 }
@@ -254,6 +258,8 @@ export interface Match {
   innings: Innings[];
   current: number;
   result: MatchResult | null;
+  /** Last Over mode: how many times you read the bowler right */
+  reads?: { right: number; total: number };
 }
 
 /** Summary of the human's performance in a finished match/session; feeds progression. */

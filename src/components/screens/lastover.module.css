@@ -1,0 +1,165 @@
+/* Last Over level select */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 16px;
+  width: min(1040px, 100%);
+  margin: 0 auto;
+  padding: 0 16px 24px;
+}
+.rivals {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rivalBlock {
+  background: rgba(10, 16, 30, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  padding: 12px;
+}
+.rivalHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.rivalHead div {
+  display: flex;
+  flex-direction: column;
+}
+.rivalHead small,
+.where,
+.how {
+  color: #aab6cf;
+  font-size: 0.78rem;
+}
+.face {
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.8);
+  flex: none;
+}
+.levelRow {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.levelBtn {
+  width: 58px;
+  height: 58px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: #16213a;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+  font: inherit;
+}
+.levelBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.levelSel {
+  border-color: #f5c542;
+  box-shadow: 0 0 0 2px rgba(245, 197, 66, 0.35);
+}
+.levelNum {
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+.detail {
+  background: rgba(10, 16, 30, 0.9);
+  border: 1px solid rgba(245, 197, 66, 0.3);
+  border-radius: 16px;
+  padding: 18px;
+  color: #fff;
+  align-self: start;
+}
+.detailHead {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.kicker {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #f5c542;
+}
+.detailTitle {
+  margin: 2px 0 0;
+  font-size: 1.6rem;
+}
+.need {
+  margin: 14px 0 6px;
+  font-size: 1rem;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.need b {
+  font-size: 2rem;
+  color: #f5c542;
+}
+.hearts {
+  margin-left: auto;
+  color: #ff5470;
+  letter-spacing: 2px;
+}
+.rivalQuote {
+  margin: 8px 0;
+  font-style: italic;
+  line-height: 1.4;
+}
+.starList {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.86rem;
+}
+.starList li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  opacity: 0.7;
+}
+.starDone {
+  opacity: 1 !important;
+  color: #f5c542;
+}
+.playBtn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 0;
+  background: linear-gradient(180deg, #f7d257, #e0a91f);
+  color: #10141f;
+  font: inherit;
+  font-weight: 800;
+  font-size: 1.05rem;
+  cursor: pointer;
+}
+.how {
+  margin: 12px 0 0;
+  line-height: 1.45;
+}
+@media (max-width: 760px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+  .detail {
+    order: -1;
+  }
+}

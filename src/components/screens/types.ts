@@ -3,6 +3,8 @@ import type { Match, MatchConfig, MatchSummary } from "@/lib/game/types";
 
 export type ScreenId =
   | "menu"
+  | "lastover"
+  | "mystery"
   | "quick"
   | "twoplayer"
   | "practice"

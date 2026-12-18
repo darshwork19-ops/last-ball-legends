@@ -195,6 +195,21 @@ export const sfx = {
   meterTick: () => tone(1400, 0.02, "square", 0.03),
   /** the action replay rolls */
   whoosh: () => tone(420, 0.35, "sine", 0.08, { slide: 140 }),
+  // Match Fixed: noir stings
+  sting: () => {
+    tone(55, 1.6, "sine", 0.16);
+    tone(110, 1.3, "sawtooth", 0.035);
+    tone(116.5, 1.3, "sawtooth", 0.03, { delay: 0.04 });
+    tone(164.8, 1.1, "triangle", 0.04, { delay: 0.1 });
+  },
+  stamp: () => {
+    burst({ freq: 160, q: 0.7, gain: 0.55, attack: 0.002, hold: 0.03, release: 0.22 });
+    tone(70, 0.18, "sine", 0.2);
+  },
+  typeTick: () => tone(1800 + Math.random() * 600, 0.012, "square", 0.018),
+  buzz: () => [0, 0.2, 0.55, 0.75].forEach((d) => tone(165, 0.13, "square", 0.04, { delay: d })),
+  reveal: () => [196, 233, 294, 392].forEach((f, i) => tone(f, 0.5, "triangle", 0.07, { delay: i * 0.09 })),
+  wrongMan: () => [311, 294, 277, 262].forEach((f, i) => tone(f, 0.45, "sawtooth", 0.035, { delay: i * 0.2 })),
 };
 
 // ---------- voice ----------

@@ -1,6 +1,6 @@
-# Last Ball Legends
+# Find the Fixer
 
-Broadcast-style cricket in the browser. Time it. Read it. Win it off the last ball.
+A cricket mystery in the browser. Someone has fixed the final: bat, spot the signals, catch the lie, and name the fixer. 10 cases and a boss case.
 
 Live: https://last-ball-legends.vercel.app
 

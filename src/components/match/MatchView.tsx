@@ -12,6 +12,10 @@ import Dugout from "@/components/match/Dugout";
 import type { AgentName, DugoutEntry, TraceStep } from "@/lib/ai/agentTypes";
 import { decide, forgetMemory, heatMap, learn, loadMemory, markMatch, type Decision, type Memory } from "@/lib/ai/captainAgent";
 import { callMoment } from "@/lib/ai/commentator";
+import { useMystery } from "./Mystery";
+import { SUSPECTS } from "@/lib/game/mystery";
+import { READ_NAME, pickLine, readOf, rememberRead, rival as rivalById, rivalTell, type Read, type Tell } from "@/lib/game/lastOver";
+import { ReadCard, RivalStrip } from "./LastOver";
 import { rulePlan } from "@/lib/game/aiBowler";
 import { aiAggression, aiBat, arrowFor, arrowShot, bestShot, classifyTiming, contact, idealContact, windows, type ArrowDir } from "@/lib/game/batting";
 import { DELIVERY_NAME, FIELD_NAME, SHOTS_CONFIG, STYLE_DELIVERIES, STYLE_NAME, difficulty, ground } from "@/lib/game/config";
@@ -57,7 +61,7 @@ import type { Settings, ViewMode } from "@/lib/game/progress";
 import { BallTracking, EventCard, PitchMap, Scorebar, SpeedGun, TimingMeter, type EventCardData } from "./Hud";
 import styles from "./match.module.css";
 
-type Phase = "ready" | "plan" | "runup" | "flight" | "follow" | "aerial" | "post" | "pause-over" | "break" | "end";
+type Phase = "ready" | "plan" | "read" | "runup" | "flight" | "follow" | "aerial" | "post" | "pause-over" | "break" | "end";
 
 interface Runtime {
   clock: number;
@@ -227,9 +231,31 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
   const [advice, setAdvice] = useState<null | { status: "loading" } | { status: "ready"; plan: BowlResponse; ball: number }>(null);
   const adviceSeq = useRef(0);
 
-  const diff = difficulty(config.difficulty);
+  // One stable copy of the difficulty for this match, so a single ball can be made slower or kinder
+  // (Last Over: reading the bowler right) without touching the shared settings.
+  const baseDiff = difficulty(config.difficulty);
+  const diffRef = useRef<ReturnType<typeof difficulty> | null>(null);
+  if (!diffRef.current) diffRef.current = { ...baseDiff };
+  const diff = diffRef.current;
   // the human batter gets a more forgiving timing window than the computer batters
-  const bdiff = { ...diff, window: diff.window * diff.assist };
+  const bdiffRef = useRef<ReturnType<typeof difficulty> | null>(null);
+  if (!bdiffRef.current) bdiffRef.current = { ...baseDiff, window: baseDiff.window * baseDiff.assist };
+  const bdiff = bdiffRef.current;
+  const setBallMod = (time: number, win: number) => {
+    diff.timeScale = baseDiff.timeScale * time;
+    bdiff.timeScale = diff.timeScale;
+    bdiff.window = baseDiff.window * baseDiff.assist * win;
+  };
+  // ---------- Last Over: the rival captain's mind game ----------
+  const rv = config.lastOver ? rivalById(config.lastOver.rivalId) : null;
+  // Match Fixed: the case layer (clues, cutaways, case board). Its api is stable, so the game loop can call it.
+  const mys = useMystery(config.mystery ? config : null);
+  const mysApi = mys.api;
+  const [rivalLine, setRivalLine] = useState<{ text: string; key: number } | null>(rv ? { text: rv.intro, key: 0 } : null);
+  const [readCard, setReadCard] = useState<{ tell: Tell; ball: number } | null>(null);
+  const [readResult, setReadResult] = useState<{ right: boolean; pick: Read | null; was: Read; key: number } | null>(null);
+  const tellRef = useRef<Tell | null>(null);
+  const pickRef = useRef<Read | null>(null);
   const g = ground(config.groundId);
   const practice = config.mode === "practice";
   const tutorial = config.mode === "tutorial";
@@ -264,7 +290,13 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
       setPickBowler(true);
       return false;
     }
-    setBowler(m(), aiChooseBowler(m()));
+    let pick = aiChooseBowler(m());
+    if (config.mystery && mysApi.captainOver(Math.floor(i.balls / 6) + 1)) {
+      const team = bowlingTeam(m());
+      const cap = i.bowlers.findIndex((b) => team.players[b.idx]?.name === SUSPECTS.captain.name);
+      if (cap >= 0) pick = cap;
+    }
+    setBowler(m(), pick);
     (i as unknown as { _picked?: number })._picked = i.balls;
     return true;
   };
@@ -309,6 +341,8 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
     R.rec = [];
     R.replay = null;
     R.replayDone = false;
+    setBallMod(1, 1);
+    setReadResult(null);
     setHint(null);
     setSpeedGun(null);
     setReview(null);
@@ -386,7 +420,28 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
     R.fielders = fieldFor(plan.field, R.style, diff, g.boundary);
     R.planPending = false;
     setCommentary(plan.commentary);
+    if (rv && humanBatting()) {
+      // the rival says something about this ball, true or not, and you guess before it's bowled
+      const tell = rivalTell(rv, readOf(plan.length));
+      tellRef.current = tell;
+      pickRef.current = null;
+      setRivalLine({ text: tell.line, key: Date.now() });
+      setReadCard({ tell, ball: inn().balls });
+      setPhase("read");
+      bump();
+      return;
+    }
     startRunup();
+  };
+
+  /** Last Over: the player's guess at the ball (null = no guess). The ball is bowled straight after. */
+  const pickRead = (pick: Read | null) => {
+    if (rt.current.phase !== "read") return;
+    unlockAudio();
+    pickRef.current = pick;
+    setReadCard(null);
+    startRunup();
+    bump();
   };
 
   /** Coach mode: fetch a suggested plan for the human's own bowling. Nothing is bowled until the player decides. */
@@ -461,6 +516,18 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
     }
     const d = buildDelivery(R.plan!, { style: R.style, skill, difficulty: diff, pitch: config.pitch, time: config.time, accuracy, overstep, r: Math.random });
     R.delivery = d;
+    if (config.mystery && humanBatting()) mysApi.onRelease(d, Math.floor(i.balls / 6) + 1, bowlTeam.players[bowler.idx]?.name ?? "");
+    if (rv && humanBatting()) {
+      const was = d.bounce === null ? "full" : readOf(d.lengthCat);
+      const pick = pickRef.current;
+      const right = pick === was;
+      const mm = m();
+      mm.reads = { right: (mm.reads?.right ?? 0) + (right ? 1 : 0), total: (mm.reads?.total ?? 0) + (pick ? 1 : 0) };
+      // Read it right: the ball seems to come slower and the timing window opens up. Fooled: it tightens.
+      if (pick) setBallMod(right ? 1.22 : 1, right ? 1.5 : 0.85);
+      setReadResult({ right, pick, was, key: Date.now() });
+      if (right) setHint(bestShot(d));
+    }
     setSpeedGun({ kmh: d.kmh, name: DELIVERY_NAME[d.plan.type], style: R.style });
     R.contactT = idealContact(d);
     R.releaseAt = R.clock;
@@ -502,6 +569,7 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
     const R = rt.current;
     if (R.resolved || !R.delivery) return;
     R.resolved = true;
+    if (config.mystery) mysApi.onResolved();
     const i = inn();
     const d = R.delivery;
     const human = humanBatting();
@@ -517,7 +585,7 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
         legendShot = true;
       }
     }
-    const k = contact(d, sw?.shot ?? null, swingDelta, { diff: human && !auto ? bdiff : diff, batSkill: battingTeam(m()).players[i.batters[i.striker].idx]?.bat ?? 70, r: Math.random, aim: human ? (R.swing?.aim ?? 0) : 0 });
+    const k = contact(d, sw?.shot ?? null, swingDelta, { diff: human && !auto ? bdiff : diff, batSkill: battingTeam(m()).players[i.batters[i.striker].idx]?.bat ?? 70, r: Math.random, aim: human ? (R.swing?.aim ?? 0) : 0, human: human && !auto });
     if (!human && sw?.shot) R.batter = { kind: "shot", shot: sw.shot, start: R.clock, timing: k.timing };
     const aggression = human ? 0 : aiAggression({ ballsLeft: ballsLeft(m()), runsNeeded: runsNeeded(m()), wicketsLeft: wicketsLeft(m()), overs: config.overs, ballsBowled: i.balls });
     const o = resolveBall({
@@ -560,6 +628,15 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
     }
   };
 
+  /** Last Over: the rival's tell for this ball, revealed in the Dugout (truth or bluff), and remembered. */
+  const mindGame = (): TraceStep[] => {
+    const tell = tellRef.current;
+    if (!rv || !tell) return [];
+    tellRef.current = null;
+    rememberRead(rv, tell, pickRef.current);
+    return [{ kind: "answer", name: "6 · Mind game", detail: `Said "${tell.line}" (${READ_NAME[tell.claimed]}). ${tell.bluff ? "That was a BLUFF." : "That was the truth."} ${tell.why}` }];
+  };
+
   const finishBall = () => {
     const R = rt.current;
     const o = R.outcome!;
@@ -577,9 +654,13 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
       decisionRef.current = null;
       const step = learn(mem, dec, { wicket: Boolean(o.wicket), batRuns: o.batRuns, timing: o.contact.kind === "edge" || o.contact.kind === "miss" ? "miss" : o.contact.timing }, dec.plan.type);
       const p = dec.plan;
-      addDugout("Captain", "device", `${DELIVERY_NAME[p.type]}, ${p.length} on ${p.line} → ${o.wicket ? "WICKET" : `${o.batRuns} run${o.batRuns === 1 ? "" : "s"}`}`, [...dec.trace, step]);
+      addDugout("Captain", "device", `${DELIVERY_NAME[p.type]}, ${p.length} on ${p.line} → ${o.wicket ? "WICKET" : `${o.batRuns} run${o.batRuns === 1 ? "" : "s"}`}`, [...dec.trace, step, ...mindGame()]);
       setBrain(heatMap(mem));
       setBrainBalls(mem.balls);
+    }
+    if (rv && wasHumanBatting) {
+      const lines = o.wicket ? rv.onWicket : o.batRuns === 6 ? rv.onSix : o.batRuns >= 4 ? rv.onFour : o.batRuns === 0 ? rv.onDot : null;
+      if (lines) setTimeout(() => setRivalLine({ text: pickLine(lines), key: Date.now() }), 900);
     }
     // Commentator agent: calls the big moments from what it reads of the match
     if (!tutorial && (o.wicket || o.batRuns >= 4)) {
@@ -699,11 +780,13 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
       setBanner({ title: r ? (r.winner === null ? "MATCH TIED" : `${config.teams[r.winner].short} WIN`) : "MATCH OVER", sub: r?.text ?? "", key: Date.now() });
       const humanWon = r && r.winner !== null && config.control[r.winner].who === "human" && config.control[1 - r.winner].who !== "human";
       const humanLost = r && r.winner !== null && config.control[r.winner].who !== "human";
+      if (rv) setRivalLine({ text: humanWon ? rv.onLose : rv.onWin, key: Date.now() });
       if (humanWon) sfx.win();
       else if (humanLost) sfx.lose();
       else sfx.cheer(0.8);
       say2(r?.text ?? "That's the match.", true);
-      setTimeout(() => onComplete(mm), 2600);
+      if (config.mystery) setTimeout(() => mysApi.matchEnd(Boolean(humanWon), r?.text ?? "", () => onComplete(mm)), 2600);
+      else setTimeout(() => onComplete(mm), 2600);
       bump();
       return;
     }
@@ -731,6 +814,15 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
           key: Date.now(),
         });
       if (Math.random() < 0.5) say2(`End of the over. ${battingTeam(mm).name}, ${i.runs} for ${i.wickets}.`);
+      if (config.mystery && humanBatting()) {
+        // Match Fixed: the dressing room between overs, with the case board
+        setPhase("break");
+        const need = runsNeeded(mm);
+        const status = `${battingTeam(mm).short} ${i.runs}-${i.wickets} · need ${need} off ${ballsLeft(mm)}`;
+        setTimeout(() => mysApi.overBreak(i.overs.length, status, () => nextBall()), 1500);
+        bump();
+        return;
+      }
       setPhase("pause-over");
       return;
     }
@@ -848,7 +940,7 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
 
     switch (R.phase) {
       case "ready":
-        if (!humanBowling() && !pickBowler && el > (tutorial && tutStep === 0 ? 1600 : 650) && !R.planPending) void startAiDelivery();
+        if (!humanBowling() && !pickBowler && el > (tutorial && tutStep === 0 ? 1600 : 650) && !R.planPending && !mysApi.holding()) void startAiDelivery();
         break;
       case "runup": {
         const dur = RUNUP_MS[R.style];
@@ -933,7 +1025,7 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
             break;
           }
         }
-        if (el >= R.postHold) afterPost();
+        if (el >= R.postHold && !mysApi.holding()) afterPost();
         break;
       }
       case "pause-over":
@@ -948,7 +1040,7 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
   const shouldReplay = () => {
     const R = rt.current;
     const o = R.outcome;
-    if (!o || tutorial || !settings.replays === false || R.rec.length < 30) return false;
+    if (!o || tutorial || !settings.replays === false || R.rec.length < 30 || mysApi.holding()) return false;
     if (o.batRuns === 6) return true;
     const k = o.wicket?.kind;
     return k === "bowled" || k === "caught" || k === "stumped";
@@ -1108,6 +1200,15 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
         return;
       }
       if (pausedRef.current) return;
+      if (mysApi.blocking()) return;
+      if (config.mystery && mysApi.holding()) {
+        // a clue card or intercepted text is on screen: F flags, N passes, Enter dismisses a text
+        if (e.key === "f" || e.key === "F") mysApi.flag();
+        else if (e.key === "n" || e.key === "N") mysApi.pass();
+        else if (e.key === "Enter" || e.key === " ") mysApi.ack();
+        e.preventDefault();
+        return;
+      }
       if (rt.current.replay) {
         // any key skips the replay
         rt.current.replay.t = rt.current.replay.dur;
@@ -1116,6 +1217,13 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
       if (e.key === "r" || e.key === "R") toggleRunning();
       if (e.key === "c" || e.key === "C") cycleView();
       if (e.key === "g" || e.key === "G") setDugoutOpen((v) => !v);
+      if (rt.current.phase === "read") {
+        const r: Record<string, Read> = { "1": "full", "2": "good", "3": "short" };
+        if (r[e.key]) pickRead(r[e.key]);
+        else if (e.key === "Enter" || e.key === " ") pickRead(null);
+        e.preventDefault();
+        return;
+      }
       if (humanBatting()) {
         const ARROWS: Record<string, ArrowDir> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", a: "left", d: "right", w: "up", s: "down", A: "left", D: "right", W: "up", S: "down" };
         const dir = ARROWS[e.key];
@@ -1214,7 +1322,7 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
   const phase = rt.current.phase;
   const batting = humanBatting();
   const bowling = humanBowling();
-  const canSim = !practice && !tutorial && !config.challengeId && phase !== "end";
+  const canSim = !practice && !tutorial && !config.challengeId && !config.mystery && phase !== "end";
   const twoP = config.control[0].who === "human" && config.control[1].who === "human";
 
   return (
@@ -1243,6 +1351,12 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
         diffName={diff.name}
       />
 
+      {rv && phase !== "end" ? (
+        <RivalStrip rival={rv} line={rivalLine} need={need} ballsLeft={config.overs * 6 - i.balls} wickets={config.wickets - i.wickets} level={config.lastOver!.level} read={readResult} />
+      ) : null}
+      {mys.ui}
+      {readCard && phase === "read" ? <ReadCard rival={rv!} tell={readCard.tell} first={config.lastOver?.level === 1 && readCard.ball < 2} onPick={pickRead} /> : null}
+
       {/* Top-right controls */}
       <div className={styles.topRight}>
         {!tutorial && (
@@ -1268,7 +1382,7 @@ export default function MatchView({ config, settings, onSettings, onExit, onComp
       </div>
 
       {/* Commentary + toast */}
-      {commentary && <div className={styles.commentary}>{commentary}</div>}
+      {commentary && !rv && <div className={styles.commentary}>{commentary}</div>}
       {toast && (
         <div key={toast.key} className={`${styles.toast} ${styles["tone_" + toast.tone]}`}>
           <b>{toast.head}</b>

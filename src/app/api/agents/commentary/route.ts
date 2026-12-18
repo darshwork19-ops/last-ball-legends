@@ -28,7 +28,7 @@ export async function POST(request: Request) {
   }
   const started = Date.now();
   const ai = await askJSON({
-    system: `You are the lead TV commentator for "Last Ball Legends", a fictional T20 league. Write one vivid, varied line for the moment, like a real broadcast.
+    system: `You are the lead TV commentator for "Find the Fixer", a cricket mystery game set in a fictional T20 league. Write one vivid, varied line for the moment, like a real broadcast.
 Use the players' names (they are fictional), the score and the situation. No real cricketers, no clichés repeated, family friendly.`,
     prompt: `Moment: ${body.event}\nBatter: ${body.batter}. Bowler: ${body.bowler}.\nScore: ${body.score}. ${body.situation}`,
     schema: SCHEMA,

@@ -2543,3 +2543,48 @@
     flex: 1 1 calc(50% - 6px);
   }
 }
+
+/* Match Fixed on the menu: the noir hero */
+.heroNoir {
+  position: relative;
+  max-width: 560px;
+  background:
+    radial-gradient(ellipse at 85% 0%, rgba(255, 59, 74, 0.35), transparent 60%),
+    linear-gradient(180deg, #19161b, #0a090c);
+  color: #efe6d1;
+  border: 1px solid rgba(255, 59, 74, 0.55);
+  box-shadow: 0 5px 0 #6e0f18, 0 18px 44px rgba(210, 32, 47, 0.3);
+}
+.heroNoir span {
+  font-family: var(--font-serif), Georgia, serif;
+  font-weight: 900;
+  font-size: 1.9rem;
+  font-style: italic;
+  letter-spacing: -0.01em;
+}
+.heroNoir small {
+  font-family: var(--font-type), "Courier New", monospace;
+  font-style: normal;
+  font-weight: 400;
+  font-size: 0.85rem;
+  letter-spacing: 0;
+  opacity: 0.8;
+}
+.heroNoir .noirMark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #d2202f;
+  color: #fff;
+  font-size: 1.3rem;
+  font-style: normal;
+}
+.heroNoir:hover {
+  border-color: #ff3b4a;
+}
+.heroNoir:active {
+  box-shadow: 0 1px 0 #6e0f18;
+}

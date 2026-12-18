@@ -112,6 +112,7 @@ export function bestShot(d: Delivery): ShotId {
   return score >= 0.6 ? best : "defend";
 }
 
+export const HUMAN_BOOST = { perfect: 1.35, good: 1.2 };
 const POWER: Record<Timing, number> = { perfect: 1, good: 0.82, early: 0.56, late: 0.52, miss: 0 };
 const EDGE: Record<Timing, number> = { perfect: 0.04, good: 0.15, early: 0.42, late: 0.5, miss: 1 };
 
@@ -121,6 +122,8 @@ export interface ContactCtx {
   r: () => number;
   /** degrees added to the shot's direction (arrow-key lofts over cover / midwicket) */
   aim?: number;
+  /** The human batter: timing well is rewarded with real power, so a perfect shot goes for four or six. */
+  human?: boolean;
 }
 
 export type ArrowDir = "left" | "right" | "up" | "down";
@@ -220,6 +223,12 @@ export function contact(d: Delivery, shot: ShotId | null, deltaMs: number | null
     elev += 6;
   }
   if (d.lengthCat === "yorker" && shot !== "straight" && shot !== "flick") speed *= 0.7; // jammed
+  // The player's reward: timing it well should feel like it, whatever the physics says
+  if (c.human) {
+    const boost = timing === "perfect" ? HUMAN_BOOST.perfect : timing === "good" ? HUMAN_BOOST.good : 1;
+    speed *= boost;
+    if (shot === "lofted" && timing === "perfect") elev = 31 + r() * 5;
+  }
   return { kind: "middle", shot, timing, deltaMs, suit, exit: { angle, speed, elev: Math.max(0, elev) } };
 }
 

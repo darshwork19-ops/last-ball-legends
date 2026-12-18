@@ -1,8 +1,8 @@
 // Static game data: difficulties, shots, deliveries, grounds, cosmetics, formats.
 import type { BowlStyle, DeliveryType, DifficultyId, FieldPreset, PitchType, ShotId, TimeOfDay } from "./types";
 
-export const GAME_NAME = "Last Ball Legends";
-export const GAME_TAGLINE = "Time it. Read it. Win it off the last ball.";
+export const GAME_NAME = "Find the Fixer";
+export const GAME_TAGLINE = "A cricket mystery. Someone fixed the final. Bat, spot the signals, name the fixer.";
 
 /** How long the client waits for the AI captain before the rule bowler takes the ball. */
 export const AI_TIMEOUT_MS = 2000;

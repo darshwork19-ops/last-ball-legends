@@ -9,6 +9,7 @@
 import { KITS, ground } from "./config";
 import { daySeed, dateKey, rng, pick } from "./random";
 import { TEAMS, team, userTeam } from "./teams";
+import { LEVELS, STAR_TEXT, levelConfig, levelId, levelStars, rival } from "./lastOver";
 import type { BowlStyle, DifficultyId, FieldPreset, Match, MatchConfig, MatchSummary, PitchType, TimeOfDay } from "./types";
 import type { Profile } from "./progress";
 
@@ -271,6 +272,11 @@ export function dailyChallenge(date: Date = new Date()): ChallengeDef {
 }
 
 export function challengeById(id: string): ChallengeDef | undefined {
+  if (id.startsWith("lo-")) {
+    const lv = LEVELS.find((l) => levelId(l.n) === id);
+    if (!lv) return undefined;
+    return { id, name: lv.title, brief: `${lv.need} off the last over against ${rival(lv.rivalId).name}.`, role: "bat", difficulty: lv.difficulty, starText: STAR_TEXT, build: (p) => levelConfig(lv, p), stars: levelStars };
+  }
   if (id.startsWith("daily-")) {
     const n = Number(id.slice(6));
     if (!Number.isFinite(n)) return undefined;

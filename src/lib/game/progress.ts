@@ -287,7 +287,7 @@ function missionGain(m: Mission, s: MatchSummary): number {
     case "tournamentMatch":
       return s.mode === "tournament" ? 1 : 0;
     case "challenge":
-      return (s.mode === "challenge" || s.mode === "daily") && (s.challengeStars ?? 0) > 0 ? 1 : 0;
+      return (s.mode === "challenge" || s.mode === "daily" || s.mode === "lastover") && (s.challengeStars ?? 0) > 0 ? 1 : 0;
   }
 }
 
@@ -320,7 +320,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
 
 // ---------- applying a match ----------
 
-const RANKED_MODES: ModeId[] = ["quick", "tournament", "challenge", "twoplayer", "daily"];
+const RANKED_MODES: ModeId[] = ["quick", "tournament", "challenge", "twoplayer", "daily", "lastover"];
 
 export function applySummary(p0: Profile, s: MatchSummary): Reward {
   let p = refreshDaily(p0);
@@ -375,7 +375,7 @@ export function applySummary(p0: Profile, s: MatchSummary): Reward {
     challengeStars[s.challengeId] = Math.max(challengeStars[s.challengeId] ?? 0, s.challengeStars);
   }
   st.challengeStars = Object.entries(challengeStars)
-    .filter(([id]) => !id.startsWith("daily-"))
+    .filter(([id]) => !id.startsWith("daily-") && !id.startsWith("lo-"))
     .reduce((t, [, v]) => t + v, 0);
   const daily = { ...p.daily, missions: p.daily.missions.map((m) => ({ ...m })) };
   if (s.mode === "daily" && (s.challengeStars ?? 0) > 0 && !daily.challengeDone) {

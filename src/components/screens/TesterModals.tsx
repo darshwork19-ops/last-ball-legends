@@ -29,7 +29,7 @@ export function SignInModal({ profile, setProfile }: { profile: Profile; setProf
         }}
       >
         <span className={styles.kicker}>Play-test sign in</span>
-        <h2 id="signin-title">Welcome to Last Ball Legends</h2>
+        <h2 id="signin-title">Welcome to Find the Fixer</h2>
         <label className={styles.testerField}>
           <span>Your name</span>
           <input className={styles.input} value={name} onChange={(e) => setName(e.target.value)} maxLength={30} autoFocus placeholder="First name is fine" />

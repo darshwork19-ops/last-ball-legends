@@ -656,3 +656,10 @@
     opacity: 0;
   }
 }
+
+/* Upright phones: no room for the pitch map beside the batter; it hid the top right of the field */
+@media (orientation: portrait) and (max-width: 520px) {
+  .pitchMap {
+    display: none;
+  }
+}

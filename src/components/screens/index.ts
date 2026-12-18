@@ -1,11 +1,5 @@
 export { default as MainMenu } from "./MainMenu";
-export { default as QuickSetup } from "./QuickSetup";
-export { default as TwoPlayerSetup } from "./TwoPlayerSetup";
-export { default as PracticeSetup } from "./PracticeSetup";
-export { default as ChallengesScreen } from "./ChallengesScreen";
-export { default as TournamentHub } from "./TournamentHub";
-export { default as CareerScreen } from "./CareerScreen";
-export { default as LockerScreen } from "./LockerScreen";
+export { default as MysteryScreen } from "./MysteryScreen";
 export { default as SettingsScreen } from "./SettingsScreen";
 export { default as HowToPlay } from "./HowToPlay";
 export { default as ResultScreen } from "./ResultScreen";
