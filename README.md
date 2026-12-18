@@ -2,7 +2,7 @@
 
 A cricket mystery in the browser. Someone has fixed the final: bat, spot the signals, catch the lie, and name the fixer. 10 cases and a boss case.
 
-Live: https://last-ball-legends.vercel.app
+Live: https://find-the-fixer.vercel.app
 
 Made by **Darsh Shah** and **Vion Dsouza**.
 
